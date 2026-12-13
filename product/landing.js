@@ -7,7 +7,7 @@ import {routeQuestion} from './question-router.js';
 import {setEntryQuestion,getActiveProject,saveActiveProject} from './trusted/workspace.js';
 import {installTrusted} from './trusted/integrate.js';
 const lang=document.documentElement.lang==='en'?'en':'ko',t=(ko,en)=>lang==='ko'?ko:en;
-const root=new URL('../',import.meta.url),world=(problem='',mode='')=>mode==='demo'?new URL(`module4/?lang=${lang}&mode=demo`,root).href:new URL(`product/trusted/index.html?lang=${lang}&mode=world${problem?'&problem='+problem:''}`,root).href;
+const root=new URL('../',import.meta.url),world=(problem='',mode='')=>mode==='demo'?new URL(`product/trusted/index.html?lang=${lang}&mode=world&problem=demo`,root).href:new URL(`product/trusted/index.html?lang=${lang}&mode=world${problem?'&problem='+problem:''}`,root).href;
 const home=document.getElementById('page-home');
 const button=(text,fn,cls='')=>el('button',{type:'button',class:cls,text,onclick:fn});
 // Keep the original research and module markup intact; the entry screens replace only its presentation.
@@ -36,7 +36,7 @@ const entryChoice=(label,index,fn,href='')=>{
  node.append(el('span',{class:'p-entry-label',text:label}),el('span',{class:'p-entry-art p-entry-art-'+index,'aria-hidden':'true'}));
  return node;
 };
-home.prepend(el('main',{class:'p-entry-shell p-start'},el('p',{class:'p-kicker',text:'ASNM · STARTUP DECISION SIMULATOR'}),screenTitle(t('당신의 창업 아이디어,\n실제로 시작해도 괜찮을까요?','Your startup idea.\nReady to make it real?')),el('div',{class:'p-entry-choices'},
+home.prepend(el('main',{class:'p-entry-shell p-start'},el('p',{class:'p-kicker',text:'ASNM · YOUR VENTURE. YOUR DECISIONS. YOUR FUTURE.'}),screenTitle(t('당신의 창업 아이디어,\n실제로 시작해도 괜찮을까요?','Your startup idea.\nReady to make it real?')),el('div',{class:'p-entry-choices'},
  entryChoice(t('전체 창업여정 선택하기','Explore the full journey'),0,()=>{track('full_journey_start');open('journey');}),
  entryChoice(t('지금 고민부터 시작하기','Start with your question'),1,()=>open('questions')),
  entryChoice(t('3분 데모','3-minute demo'),2,()=>track('demo_start'),world('','demo'))

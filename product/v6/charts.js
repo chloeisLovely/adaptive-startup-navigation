@@ -1,3 +1,4 @@
+import {units} from '../venture/currency.js';
 import {el,table,note} from '../trusted/ui.js';
 const ns='http://www.w3.org/2000/svg';function svgNode(tag,attrs={},text){const n=document.createElementNS(ns,tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=String(text);return n;}
 export function radar(scores,labels,lang='ko'){
@@ -10,10 +11,10 @@ export function radar(scores,labels,lang='ko'){
 }
 export function cashChart(sim,lang='ko'){
  const t=(k,e)=>lang==='ko'?k:e;if(!sim?.history.length)return note(t('완료한 실험이 없어 현금 추이를 그리지 않습니다.','No completed experiment: cash trend is unavailable.'));
- const values=[{month:sim.initialState.simulation.currentMonth,value:sim.initialState.venture.cash},...sim.history.map(h=>({month:h.month,value:h.stateAfter.venture.cash}))],min=Math.min(0,...values.map(v=>v.value)),max=Math.max(1,...values.map(v=>v.value)),span=max-min;
+ const fx=units(lang,sim.state.currency),values=[{month:sim.initialState.simulation.currentMonth,value:fx.value(sim.initialState.venture.cash)},...sim.history.map(h=>({month:h.month,value:fx.value(h.stateAfter.venture.cash)}))],min=Math.min(0,...values.map(v=>v.value)),max=Math.max(1,...values.map(v=>v.value)),span=max-min;
  const svg=svgNode('svg',{viewBox:'0 0 560 250',class:'v6-chart',role:'img','aria-label':t('기록된 모델 현금 추이','Recorded modeled cash trend')});
  const point=(v,i)=>[60+i/(values.length-1)*470,190-(v.value-min)/span*150];
  svg.append(svgNode('line',{x1:60,y1:190,x2:530,y2:190,stroke:'#778da3'}),svgNode('polyline',{points:values.map((v,i)=>point(v,i).join(',')).join(' '),fill:'none',stroke:'#2395aa','stroke-width':3}));
  values.forEach((v,i)=>{const[x,y]=point(v,i);svg.append(svgNode('circle',{cx:x,cy:y,r:4,fill:'#2395aa'}));if(i===0||i===values.length-1)svg.append(svgNode('text',{x,y:y-10,'text-anchor':i===0?'start':'end',fill:'#233d56'},v.value.toLocaleString()),svgNode('text',{x,y:218,'text-anchor':'middle',fill:'#233d56'},t('월 ','Month ')+v.month));});
- return el('figure',{},el('figcaption',{text:t('모델 현금 추이 · ','Modeled cash trend · ')+sim.state.currency}),svg,table([t('월','Month'),t('현금','Cash')],values.map(v=>[v.month,v.value.toLocaleString()])));
+ return el('figure',{},el('figcaption',{text:t('모델 현금 추이 · ','Modeled cash trend · ')+fx.currency}),svg,table([t('월','Month'),t('현금','Cash')],values.map(v=>[v.month,v.value.toLocaleString()])));
 }
