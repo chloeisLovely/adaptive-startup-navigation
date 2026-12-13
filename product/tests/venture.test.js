@@ -187,3 +187,37 @@ test("E: scheduled feed drops stale, duplicate, untrusted and future items", () 
     [record],
   );
 });
+
+import { playbooks } from "../venture/roles.js";
+import { units } from "../venture/currency.js";
+test("Nine executive policies affect the shared company on the same timeline", () => {
+  const s = start(seedState(0));
+  assert.equal(Object.keys(playbooks).length, 9);
+  for (const role of Object.keys(playbooks)) {
+    const base = { ...s, role, focus: 0, ready: 5, trust: 40, security: 30 };
+    const run = (focus) =>
+      project(base, { ...plan(base), days: 90, settings: { role, focus } });
+    const a = run(0),
+      b = run(1);
+    assert.notEqual(a.state.cash, b.state.cash, role);
+    if (role === "CFO")
+      assert.ok(b.state.cash > a.state.cash && b.state.health < a.state.health);
+    if (role === "CHRO") assert.ok(b.state.health > a.state.health);
+    if (role === "CTO") assert.ok(b.state.ready > a.state.ready);
+    if (role === "CISO") assert.ok(b.state.security > a.state.security);
+    if (role === "COO") assert.ok(b.ledger.cogs < a.ledger.cogs);
+    if (role === "CXO") assert.ok(b.state.trust > a.state.trust);
+    if (role === "CMO") assert.ok(b.ledger.newUsers > a.ledger.newUsers);
+    assert.throws(() => run(3));
+  }
+});
+test("USD entry preserves KRW replay units and leaves noncash fields and blanks untouched", () => {
+  const fx = units("en");
+  assert.equal(fx.money(1400000), "$1,000");
+  assert.equal(fx.save("pay", 1500.35), 2100490);
+  assert.equal(fx.input("cash", 2100490), 1500.35);
+  assert.equal(fx.input("cash", ""), "");
+  assert.equal(fx.save("users", 20), 20);
+  assert.equal(units("en", "USD").money(1500), "$1,500");
+  assert.equal(units("ko").money(1400000), "₩1,400,000");
+});

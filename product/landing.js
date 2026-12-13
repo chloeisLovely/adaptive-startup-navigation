@@ -86,7 +86,6 @@ installTrusted();
 installShell(lang);
 home.querySelector('h1').after(el('p',{class:'v6-hero-sub',text:t('돈과 시간을 쓰기 전에, 중요한 가정과 다음 결정을 먼저 실험하세요.','Test your assumptions and next decisions before spending real time and money.')}));
 
-home.querySelector('.p-entry-choices').after(el('a',{href:world('office'),style:'display:inline-block;margin:12px auto;color:#9ae7ff;text-underline-offset:4px',text:t('내 기업 이어하기 · 수업 시작 →','Resume a venture · Start a class →')}));
 const extraProblems=[['m1','고객은 정말 이 문제를 겪고 있을까요?','Do customers really have this problem?'],['m3a','개발을 외주로 맡겨도 될까요?','Should I outsource development?'],['m4','가격을 올려도 괜찮을까요?','Should I raise prices?'],['m4','지금 투자를 받아야 할까요?','Should I raise funding now?'],['m4','새로운 시장에 진입할까요?','Should I enter a new market?'],['m3a','혼자 시작할까, 팀을 꾸릴까요?','Start solo or build a team?']];
 const questionGrid=questions.querySelector('.p-question-grid');
 for(const [id,k,e] of extraProblems){const q=t(k,e),b=button('',()=>goModule(id,q),'p-question-card');b.dataset.module=id;b.append(el('span',{text:q}),el('small',{text:moduleInfo.find(m=>m[0]===id)[2]+' →'}));questionGrid.append(b);}

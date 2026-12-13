@@ -1,3 +1,4 @@
+import { playbooks, policy } from "./roles.js";
 import { sectors, rooms, markets, strategies } from "./catalog.js";
 const clamp = (n, max = 100) => Math.min(max, Math.max(0, n)),
   round = Math.round;
@@ -47,7 +48,7 @@ export function validate(s) {
   ])
     str(s[k], 3000);
   if (s.newLease != null && typeof s.newLease !== "boolean") fail();
-  if (!s.name.trim() || !["CEO", "CTO", "CFO"].includes(s.role)) fail();
+  if (!s.name.trim() || !Object.hasOwn(playbooks, s.role)) fail();
   for (const k of [
     "cac",
     "base",
@@ -75,6 +76,7 @@ export function validate(s) {
     "annualRate",
   ])
     num(s[k], 0, 100);
+  policy(s);
   num(s.demand, 0, 300);
   num(s.costIndex, 0, 300);
   num(s.growth, -100, 100);
@@ -233,14 +235,20 @@ export function start(input) {
   return validate(s);
 }
 export const payroll = (s) => s.staff.reduce((v, p) => v + p.pay, 0);
-export const fixed = (s) => s.base + s.overhead + payroll(s) + s.rent + s.fees;
+export const fixed = (s) =>
+  s.base +
+  s.overhead +
+  payroll(s) +
+  s.rent +
+  s.fees +
+  policy(s).monthly -
+  (s.role === "CFO" ? (s.base + s.overhead) * (0.05 + policy(s).saving) : 0);
 export const revenue = (s) => s.recurring + s.price * s.users;
 export function runway(s) {
   const net =
-    fixed(s) -
-    (s.role === "CFO" ? (s.base + s.overhead) * 0.05 : 0) +
+    fixed(s) +
     (s.debt * s.annualRate) / 1200 -
-    revenue(s) * (1 - (s.cogs / 100) * scenario(s)[1]);
+    revenue(s) * (1 - (s.cogs / 100) * scenario(s)[1] * policy(s).work);
   return s.cash < 0 ? 0 : net > 0 ? Math.max(0, s.cash / net) : null;
 }
 export function plan(s, action = 0) {
@@ -369,6 +377,7 @@ export function project(input, a) {
       "region",
       "avatar",
       "role",
+      "focus",
       "tech",
       "culture",
       "leader",
@@ -391,6 +400,7 @@ export function project(input, a) {
   if (a.action === 3) s.trust = clamp(s.trust + 7);
   if (a.investment) s.equity *= 1e8 / (1e8 + a.investment);
   validate(s);
+  const strategy = policy(s);
   for (let i = 0; i < a.days; i++) {
     const [demand, cost] = scenario(s),
       people = s.staff.reduce((n, p) => n + p.skill / 100, 1);
@@ -407,18 +417,26 @@ export function project(input, a) {
     s.ready = clamp(
       s.ready +
         (ind.speed *
+          strategy.speed *
           (0.5 + 0.24 * people + 0.15 * tech) *
           (0.5 + s.health / 150)) /
           30,
     );
-    s.health = clamp(s.health + (0.8 - workload * 1.8) / 30);
+    s.health = clamp(
+      s.health + (0.8 + strategy.morale - workload * 1.8 * strategy.work) / 30,
+    );
+    s.trust = clamp(s.trust + strategy.trust / 30);
+    s.security = clamp(s.security + strategy.security / 30);
     f.payroll += payroll(s) / 30;
     f.space += (s.rent + s.fees) / 30;
-    f.other += ((s.base + s.overhead) * (s.role === "CFO" ? 0.95 : 1)) / 30;
+    f.other +=
+      ((s.base + s.overhead) * (s.role === "CFO" ? 0.95 - strategy.saving : 1) +
+        strategy.monthly) /
+      30;
     f.interest += (s.debt * s.annualRate) / 36000;
     const turnover = revenue(s) / 30;
     f.revenue += turnover;
-    f.cogs += ((turnover * s.cogs) / 100) * cost;
+    f.cogs += ((turnover * s.cogs) / 100) * cost * strategy.work;
     s.day++;
     if (s.day % 30 === 0) {
       const e = shock(s, s.day / 30),
@@ -429,6 +447,7 @@ export function project(input, a) {
       const prospects =
         (s.leads + adLeads) *
         demand *
+        strategy.leads *
         (s.role === "CEO" ? 1.12 : 1) *
         priceFit *
         (s.trust / 100 + 0.2) *
@@ -436,13 +455,11 @@ export function project(input, a) {
       const acquired =
         s.sector === 2 && s.ready < 65 ? 0 : round((prospects * s.ready) / 100);
       // Courses expire by cohort. Manufacturing, commerce and project volumes renew through orders.
+      const retention = clamp(s.retention + strategy.retention);
       const renewal =
         s.sector === 1
-          ? Math.min(
-              0.98,
-              (s.retention / 100) * (0.72 + (0.28 * s.ready) / 100),
-            )
-          : s.retention / 100;
+          ? Math.min(0.98, (retention / 100) * (0.72 + (0.28 * s.ready) / 100))
+          : retention / 100;
       const lost = Math.min(
         s.users,
         round(s.users * (1 - renewal) * (1.5 - s.trust / 100)),

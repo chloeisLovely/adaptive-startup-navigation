@@ -474,18 +474,19 @@ body.in-venture {
 .vx button.vx-npc:has(.vx-bubble) {
   z-index: 110 !important;
 }
-.vx-board img {
-  display: block;
+.vx-closeup {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform-origin 1s;
-  transform: scale(1.36);
+  aspect-ratio: 1.664;
+  transform: scale(1.02);
+  background: url(art/board.webp) 0 0 / 300% 200%;
 }
 .vx-board {
-  aspect-ratio: 1.65;
+  background: #102721;
+  isolation: isolate;
 }
+
 .vx-caption {
+  z-index: 1;
   position: absolute;
   bottom: 0;
   left: 0;
@@ -597,15 +598,10 @@ body.in-venture {
   .vx .vx-avatar {
     width: 13%;
   }
-  .vx-board {
-    aspect-ratio: 0.98;
-  }
-  .vx-board img {
-    height: 68%;
-    transform: scale(1.18);
-  }
   .vx-caption {
-    padding: 50px 5% 6%;
+    position: relative;
+    padding: 20px 5% 6%;
+    background: #102721;
   }
   .vx-stage {
     aspect-ratio: 1.29;
@@ -690,9 +686,7 @@ body.in-venture {
 .vx .vx-grid label {
   align-content: start;
 }
-.vx .vx-board img {
-  object-position: center top;
-}
+
 .vx main {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -773,5 +767,127 @@ body.in-venture {
   .vx-pin {
     width: 4px;
     height: 4px;
+  }
+}
+
+.vx-roles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.vx .vx-roles button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 14px;
+  padding: 11px 3px;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.vx-roles small {
+  color: inherit;
+  line-height: 1.2;
+}
+.vx-industry {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.56;
+  margin-bottom: 10px;
+  background: url(art/companies.webp) 0 0/400% 400%;
+}
+.vx-stage .vx-body {
+  transform-origin: 50% 95%;
+  animation: breathe 5s ease-in-out infinite;
+}
+.vx-stage .f0 {
+  --hand: 4.9%;
+}
+.vx-stage .f1 {
+  --hand: 23.6%;
+}
+.vx-stage .f2 {
+  --hand: 42.15%;
+}
+.vx-stage .f3 {
+  --hand: 60.2%;
+}
+.vx-stage .f4 {
+  --hand: 78.55%;
+}
+.vx-stage .f5 {
+  --hand: 97%;
+}
+.vx-stage :is(.walking, .talking, .working) .vx-body {
+  background-image: url(art/gestures.webp);
+  background-size: 674% 300%;
+  background-position: var(--hand) var(--pose);
+  width: 174%;
+  aspect-ratio: 0.87;
+  margin-left: -37%;
+}
+.vx-stage .working {
+  --pose: 100%;
+}
+.vx-stage .working .vx-body {
+  animation: notes 4.7s ease-in-out infinite;
+}
+.vx-stage .talking {
+  --pose: 50%;
+}
+.vx-stage .talking .vx-body {
+  animation: gesture 3s ease-in-out infinite;
+}
+.vx-stage .walking {
+  --pose: 0%;
+}
+.vx-stage .walking.leftward .vx-body {
+  scale: -1 1;
+}
+.vx-stage .walking .vx-body {
+  animation: stride 0.26s ease-in-out 2;
+}
+.vx-stage .vx-me {
+  transition:
+    left 0.51s,
+    top 0.51s;
+}
+.vx-stage .vx-npc:nth-child(3n) .vx-body {
+  animation-delay: -1.8s;
+}
+@keyframes breathe {
+  50% {
+    transform: scaleY(1.018) rotate(0.7deg);
+  }
+}
+@keyframes notes {
+  25%,
+  65% {
+    transform: rotate(-1.8deg) scaleY(0.988);
+  }
+  45% {
+    transform: rotate(0.6deg);
+  }
+}
+@keyframes gesture {
+  20% {
+    transform: rotate(-2deg) translateX(-2%);
+  }
+  50% {
+    transform: rotate(1deg);
+  }
+  66% {
+    transform: scaleY(0.985);
+  }
+}
+@keyframes stride {
+  50% {
+    transform: translateY(-3.5%) rotate(1.8deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vx .vx-stage .vx-body,
+  .vx .vx-stage .vx-me {
+    animation: none !important;
+    transition: none;
   }
 }

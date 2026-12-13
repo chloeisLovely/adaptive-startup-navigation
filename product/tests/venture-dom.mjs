@@ -101,7 +101,7 @@ host.querySelector("#tw-enter-world").click();
 for (let i = 0; i < 50 && !document.querySelector(".vx"); i++)
   await new Promise((ok) => setTimeout(ok, 20));
 const ui = () => document.querySelector(".vx").textContent;
-assert.ok(ui().includes("내 설계로 출근 준비"));
+assert.ok(ui().includes("내 설계 확인 및 수정"));
 assert.ok(ui().includes(p.entryQuestion));
 assert.ok(ui().includes(p.quickCheck.type));
 const pre = structuredClone(p.company);

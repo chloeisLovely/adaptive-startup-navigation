@@ -1,3 +1,5 @@
+import { playbooks, policy } from "./roles.js";
+import { fxNote } from "./currency.js";
 import { strategies, markets, sectors } from "./catalog.js";
 import { project, breakdown, plan, fixed, revenue, runway } from "./engine.js";
 import { download } from "../trusted/ui.js";
@@ -19,6 +21,7 @@ export function analysisViews(ui) {
     btn,
     goBtn,
     money,
+    fx,
     fold,
     pct,
     tx,
@@ -79,6 +82,11 @@ export function analysisViews(ui) {
         b(tx(markets[a.market])),
         small("Seed " + base.seed),
       ),
+      small(
+        (a.settings?.role ?? base.role) +
+          " · " +
+          tx(playbooks[a.settings?.role ?? base.role].policy),
+      ),
       list,
     );
     [
@@ -88,16 +96,9 @@ export function analysisViews(ui) {
         days: a.days,
         event: a.event,
         market: a.market,
-        ...(a.market === 9 && a.settings
-          ? {
-              settings: {
-                demand: a.settings.demand,
-                competition: a.settings.competition,
-                costIndex: a.settings.costIndex,
-                growth: a.settings.growth,
-              },
-            }
-          : {}),
+        ...(a.settings ? { settings: structuredClone(a.settings) } : {}),
+        office: a.office,
+        staff: a.staff ? structuredClone(a.staff) : null,
       })),
     ].forEach((alt, i) => {
       try {
@@ -339,6 +340,64 @@ export function analysisViews(ui) {
       ].map(([q, a]) => fold(q, p(a))),
     );
   }
+  function outlook(s) {
+    const book = playbooks[s.role];
+    const cases = [s.market, s.market === 2 ? 0 : 2];
+    return card(
+      h(t("지금처럼 90일 더 운영하면", "Another 90 days on this plan")),
+      b(
+        s.role +
+          " · " +
+          tx(book.policy) +
+          " · " +
+          [t("미적용", "Off"), t("기본", "Standard"), t("집중", "Intensive")][
+            s.focus ?? 0
+          ] +
+          " · " +
+          money(policy(s).monthly) +
+          t("/월", "/mo"),
+      ),
+      small(
+        t(
+          "같은 출발점과 사건 조건에서 추가 투자나 채용 없이 운영한 가정입니다.",
+          "Same starting point and event settings, without new funding or hiring.",
+        ),
+      ),
+      table(
+        [
+          t("시장", "Market"),
+          t("90일 후 현금", "Cash at 90d"),
+          t("고객", "Customers"),
+          t("팀 상태", "Team"),
+          t("준비도", "Readiness"),
+          t("점검", "Review"),
+        ],
+        cases.map((market) => {
+          try {
+            const q = project(s, { ...plan(s), market, days: 90 }).state;
+            return [
+              tx(markets[market]),
+              money(q.cash),
+              q.users,
+              pct(q.health),
+              pct(q.ready),
+              risk(q),
+            ];
+          } catch {
+            return [
+              tx(markets[market]),
+              "—",
+              "—",
+              "—",
+              "—",
+              t("계산 범위를 초과했습니다.", "Outside modeling limits."),
+            ];
+          }
+        }),
+      ),
+      en ? small(fxNote) : document.createTextNode(""),
+    );
+  }
   function reports() {
     const { session: d, s } = ctx(),
       history = d.history,
@@ -381,9 +440,9 @@ export function analysisViews(ui) {
     const rows = history.map((z) => [
       z.state.day,
       tx(strategies[z.plan.action]),
-      z.state.cash,
-      z.ledger.revenue,
-      z.ledger.cost,
+      fx.value(z.state.cash),
+      fx.value(z.ledger.revenue),
+      fx.value(z.ledger.cost),
       z.state.users,
       Math.round(z.state.ready),
       Math.round(z.state.health),
@@ -391,9 +450,9 @@ export function analysisViews(ui) {
     const names = [
       "Day",
       t("결정", "Action"),
-      t("현금", "Cash"),
-      t("매출", "Sales"),
-      t("비용", "Cost"),
+      t("현금", "Cash (USD)"),
+      t("매출", "Sales (USD)"),
+      t("비용", "Cost (USD)"),
       t("고객", "Customers"),
       t("준비도", "Ready"),
       t("팀", "Team"),
@@ -448,28 +507,16 @@ export function analysisViews(ui) {
             "text/csv",
           ),
         ),
-        btn(t("수업 공유 · JSON", "Class · JSON"), () => view(portfolio)),
+        btn("JSON", () =>
+          download(JSON.stringify(d), "ASNM-run.json", "application/json"),
+        ),
         btn(t("결정 일지", "Journal"), () => view(journal)),
       ),
+      outlook(s),
       card(
         h(t("다음 주 우선순위", "Priorities for next week")),
         p(risk(s)),
-        p(
-          s.role === "CTO"
-            ? t(
-                "48시간 안에 가장 불확실한 기능의 수용 기준을 합의하세요.",
-                "Within 48 hours, agree on acceptance criteria for the riskiest feature.",
-              )
-            : s.role === "CFO"
-              ? t(
-                  "48시간 안에 다음 급여일을 기준으로 현금 유출표를 만드세요.",
-                  "Within 48 hours, map outflows through next payroll.",
-                )
-              : t(
-                  "48시간 안에 고객 세 명에게 실제 결제 조건을 확인하세요.",
-                  "Within 48 hours, confirm payment terms with three prospects.",
-                ),
-        ),
+        p(tx(playbooks[s.role].next)),
         p(
           t("7일 안에 확인할 항목: ", "Within 7 days: ") +
             (en ? sectors[s.sector].taskEn : sectors[s.sector].task),
@@ -483,7 +530,7 @@ export function analysisViews(ui) {
         ),
       ),
       card(
-        h(t("현금 흐름 · 원", "Cash bridge · KRW")),
+        h(t("현금 흐름 · 원", "Cash bridge · USD")),
         p(money(d.start.cash) + "  →  " + money(s.cash)),
         last
           ? svg
@@ -549,6 +596,11 @@ export function analysisViews(ui) {
               z.state.day +
               " · " +
               [
+                z.state.role +
+                  " · " +
+                  tx(playbooks[z.state.role].policy) +
+                  " ×" +
+                  (z.state.focus ?? 0),
                 z.plan.title,
                 z.reason,
                 z.expected,

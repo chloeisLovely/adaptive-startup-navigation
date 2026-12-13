@@ -1,3 +1,7 @@
+import { playbooks } from "./roles.js";
+import { units, fxNote } from "./currency.js";
+import { clips } from "./clips.js";
+import { narration } from "./sound.js";
 import { consult } from "./advisor.js";
 import { el, download } from "../trusted/ui.js";
 import { buildState } from "../trusted/model.js";
@@ -54,7 +58,7 @@ const btn = (text, onclick, cls = "") =>
 const goBtn = (text, f) => btn(text + "  →", f, "solid");
 const face = (i) => div("vx-body f" + i);
 const n = (x) => Math.round(x).toLocaleString("en-US");
-const money = (x) => (x < 0 ? "−" : "") + "₩" + n(Math.abs(x));
+
 const pct = (x) => Math.round(x) + "%";
 const stat = (name, v) => div("vx-stat", small(name), b(v));
 const pick = (label, value, options, change) => {
@@ -94,7 +98,16 @@ export function renderWorld(c) {
   document.head.append(style);
   document.body.append(root);
   document.body.classList.add("in-venture");
-  const syn = globalThis.speechSynthesis;
+  const fx = units(lang),
+    money = fx.money;
+  const sound = narration(lang, () =>
+    toastMsg(
+      t(
+        "재생할 수 없습니다. 자막을 확인하세요.",
+        "Audio unavailable. Follow the captions.",
+      ),
+    ),
+  );
   let session,
     id,
     draft,
@@ -112,8 +125,6 @@ export function renderWorld(c) {
     stopRequest,
     timer,
     voices = [],
-    requestKey = 0,
-    active = false,
     light = false,
     selected = 0,
     teams = [];
@@ -123,15 +134,14 @@ export function renderWorld(c) {
     timer = setTimeout(() => (toast.textContent = ""), 5200);
   }
   function stop() {
-    active = false;
-    requestKey++;
-    syn?.cancel();
+    sound.stop();
     stopRequest?.abort();
     voices.forEach((x) => x.dispose());
     voices = [];
   }
   function dispose() {
     stop();
+    sound.dispose();
     clearTimeout(timer);
     style.remove();
     root.remove();
@@ -263,18 +273,11 @@ export function renderWorld(c) {
   }
   const title = (label, text, desc = "") =>
     div("vx-title", small(label), tag("h1", text), desc ? p(desc) : null);
-  const roles = ["CEO", "CTO", "CFO"];
-  const roleInfo = [
-    t("사업 총괄 · 고객 기회 +12%", "Commercial lead · prospects +12%"),
-    t(
-      "기술 총괄 · 개발 역량 1인분 추가",
-      "Technology lead · one extra engineering contribution",
-    ),
-    t("재무 총괄 · 기타 운영비 5% 절감", "Finance lead · overhead −5%"),
-  ];
+  const roles = Object.keys(playbooks);
   function begin(i, mode = 0) {
     draft = seedState(i, en);
     draft.mode = mode;
+    if (mode === 0) draft.focus = 1;
     if (mode === 2) {
       draft.market = 2;
       draft.event = 4;
@@ -343,14 +346,14 @@ export function renderWorld(c) {
           tag(
             "h1",
             t(
-              "출근 첫날, 무엇을\n결정하시겠어요?",
-              "Day one. What will\nyou decide?",
+              "우리 회사는 계속\n성장할 수 있을까요?",
+              "Can your venture\nsustain its growth?",
             ),
           ),
           p(
             t(
-              "직원을 한 명 더 뽑으면 몇 달을 버틸 수 있을까요? 팀의 이야기를 듣고, 같은 상황에서 다른 선택을 해보세요.",
-              "Can you afford one more hire? Hear your team and try another path from the same starting point.",
+              "팀의 이야기를 듣고 다음 수를 정하세요. 같은 상황에서 다른 선택을 해보고, 90일 뒤의 현금과 고객, 팀 상태를 비교해 보세요.",
+              "Hear your team, choose a strategy and try a different path from the same starting point. Compare cash, customers and team health after 90 days.",
             ),
           ),
           row(
@@ -366,8 +369,11 @@ export function renderWorld(c) {
           ),
         ),
         el("img", {
-          src: art("board"),
-          alt: t("경영진 회의", "Executive meeting"),
+          src: art("growth"),
+          alt: t(
+            "도시와 사업을 잇는 두 성장 경로",
+            "Two paths through a miniature city",
+          ),
         }),
       ),
       row(
@@ -415,12 +421,21 @@ export function renderWorld(c) {
       h(t("어떤 기업에서 시작할까요?", "Choose a starting point")),
       div(
         "vx-tiles",
-        ...[0, 1, 2, 3].map((i) => {
-          const a = sectors[i];
+        ...sectors.map((a, i) => {
           return el(
             "button",
             { onclick: () => begin(i), class: "vx-tile" },
-            el("img", { src: art(rooms[a.office].art), alt: "" }),
+            i === 16
+              ? el("img", { src: art("growth"), alt: "" })
+              : el("span", {
+                  class: "vx-industry",
+                  style:
+                    "background-position:" +
+                    ((i % 4) * 100) / 3 +
+                    "% " +
+                    (Math.floor(i / 4) * 100) / 3 +
+                    "%",
+                }),
             small(loc(a)),
             b(a.name),
             p(en ? a.taskEn : a.task),
@@ -456,7 +471,18 @@ export function renderWorld(c) {
   const nullNode = () => document.createTextNode("");
 
   function num(label, obj, k, update) {
-    return field(label, obj, k, "number", update);
+    if (!en || !fx.isMoney(k)) return field(label, obj, k, "number", update);
+    const shown = { [k]: fx.input(k, obj[k]) };
+    return field(
+      label.includes("₩") ? label.replace("₩", "$") : label + " ($)",
+      shown,
+      k,
+      "number",
+      () => {
+        obj[k] = fx.save(k, shown[k]);
+        update?.();
+      },
+    );
   }
   function space(obj, change) {
     const r = rooms[obj.office];
@@ -482,21 +508,56 @@ export function renderWorld(c) {
     );
   }
   function persona(q, refresh) {
+    const book = playbooks[q.role];
     return div(
       "vx-persona",
-      row(
-        ...roles.map((r, i) =>
-          btn(
-            r,
-            () => {
-              q.role = r;
-              refresh();
+      div(
+        "vx-roles",
+        ...roles.map((r) =>
+          el(
+            "button",
+            {
+              class: r === q.role ? "solid" : "",
+              "aria-pressed": String(r === q.role),
+              onclick: () => {
+                if (q.role !== r) {
+                  q.role = r;
+                  q.focus = 1;
+                  refresh();
+                }
+              },
             },
-            r === q.role ? "solid" : "",
+            b(r),
+            small(tx(playbooks[r].name)),
           ),
         ),
       ),
-      p(roleInfo[roles.indexOf(q.role)]),
+      b(tx(book.question)),
+      small(tx(book.scope)),
+      pick(
+        tx(book.policy),
+        q.focus ?? 0,
+        [
+          t("추가 실행 없음", "No extra program"),
+          t("기본", "Standard") + " · " + money(book.cost) + t("/월", "/mo"),
+          t("집중", "Intensive") +
+            " · " +
+            money(book.cost * 2) +
+            t("/월", "/mo"),
+        ],
+        (v) => {
+          q.focus = +v;
+          refresh();
+        },
+      ),
+      small(
+        t("기본 효과: ", "Standard effect: ") +
+          tx(book.effect) +
+          t(
+            " · 집중 시 변화량 2배 (지표 한도 내)",
+            " · Intensive doubles the change within metric limits.",
+          ),
+      ),
       row(
         ...Array.from({ length: 6 }, (_, i) =>
           el(
@@ -774,6 +835,7 @@ export function renderWorld(c) {
           const previous = sectors[q.sector];
           const keep = {
             role: q.role,
+            focus: q.focus ?? 0,
             avatar: q.avatar,
             leader: q.leader,
             goal: q.goal,
@@ -799,7 +861,7 @@ export function renderWorld(c) {
       title(
         tx(modes[q.mode]) + "   /   01",
         from
-          ? t("내 설계로 출근 준비", "Review your design")
+          ? t("내 설계 확인 및 수정", "Review your design")
           : t("누구의 시점으로 시작할까요?", "Choose your perspective"),
         from
           ? t(
@@ -845,7 +907,7 @@ export function renderWorld(c) {
           ),
           card(h(t("팀 구성", "Team")), team(q, refresh, update)),
           card(
-            h(t("자금과 고객 · 원", "Cash and customers · KRW")),
+            h(t("자금과 고객 · 원", "Cash and customers · USD")),
             grid(
               num(t("시작 자금", "Cash"), q, "cash", update),
               num(t("고객 수", "Customers"), q, "users", update),
@@ -883,7 +945,7 @@ export function renderWorld(c) {
             small(
               t(
                 "금액은 원화 · 입장 시 새 임대 보증금과 설치비 차감",
-                "KRW · new lease deposits and setup deducted on entry",
+                fxNote + " · new lease deposits and setup deducted on entry",
               ),
             ),
             btn(t("돌아가기", "Back"), () => view(lobby)),
@@ -902,12 +964,21 @@ export function renderWorld(c) {
     root.scrollTop = top;
   }
 
+  let stride;
   function move(a, d) {
+    const oldX = x,
+      oldY = y;
     x = Math.max(8, Math.min(92, a));
     y = Math.max(43, Math.min(94, d));
     const me = main.querySelector(".vx-me");
     if (me) {
       const scene = me.parentElement;
+      if (x !== oldX || y !== oldY) {
+        me.classList.toggle("leftward", x < oldX);
+        me.classList.add("walking");
+        clearTimeout(stride);
+        stride = setTimeout(() => me.classList.remove("walking"), 520);
+      }
       const pin = main.querySelector(".vx-pin");
       if (pin) {
         pin.style.left = x + "%";
@@ -944,52 +1015,12 @@ export function renderWorld(c) {
     }
   }
   document.addEventListener("keydown", keys);
-  function readAloud(lines, cb) {
-    if (!syn || !globalThis.SpeechSynthesisUtterance)
-      return toastMsg(
-        t(
-          "음성 미지원 · 자막으로 확인하세요.",
-          "Speech unavailable. Follow the captions.",
-        ),
-      );
-    syn.cancel();
-    active = true;
-    const token = ++requestKey;
-    const next = (i) => {
-      if (!active || token !== requestKey || !lines[i]) return;
-      cb?.(i);
-      const line = lines[i],
-        u = new SpeechSynthesisUtterance(line.text);
-      u.rate = rate;
-      u.lang = en ? "en-US" : "ko-KR";
-      const vs = syn.getVoices().filter((v) => v.lang.startsWith(lang));
-      if (vs.length) u.voice = vs[speaker(line.role) % vs.length];
-      u.pitch = [1.06, 0.91, 1][speaker(line.role)];
-      u.onend = () => next(i + 1);
-      u.onerror = () => {
-        if (token === requestKey)
-          toastMsg(
-            t(
-              "음성을 재생하지 못했습니다. 자막을 읽어주세요.",
-              "Use the written captions.",
-            ),
-          );
-      };
-      syn.speak(u);
-    };
-    next(0);
-  }
+  const spoken = (role, clip) => ({ role, clip, text: clips[clip][lang][0] });
   function audio(lines, cb) {
     return row(
-      btn(t("▶ 듣기", "▶ Listen"), () => readAloud(lines, cb)),
-      btn(t("Ⅱ 정지·재개", "Ⅱ Pause / resume"), () =>
-        syn?.paused ? syn.resume() : syn?.pause(),
-      ),
-      btn(t("■ 중지", "■ Stop"), () => {
-        active = false;
-        requestKey++;
-        syn?.cancel();
-      }),
+      btn(t("▶ 듣기", "▶ Listen"), () => sound.play(lines, cb, rate)),
+      btn(t("Ⅱ 정지·재개", "Ⅱ Pause / resume"), sound.toggle),
+      btn(t("■ 중지", "■ Stop"), sound.stop),
       pick(
         t("속도", "Rate"),
         [0.8, 1, 1.25].indexOf(rate),
@@ -1054,6 +1085,9 @@ export function renderWorld(c) {
     };
     const advisor = card(),
       talk = (i = -1) => {
+        sound.stop();
+        for (const npc of stage.querySelectorAll(".vx-npc"))
+          npc.classList.remove("talking");
         let who = s.staff[i],
           line =
             i < 0
@@ -1075,11 +1109,27 @@ export function renderWorld(c) {
             " · " +
             (task.result || t("진행 중 · 기한 ", "Assigned · due ") + task.due);
         }
+        const voiceLine =
+          who && assignment(who)
+            ? { role: who.job, text: line }
+            : spoken(
+                who?.job || "Brief",
+                who
+                  ? who.job === "CFO"
+                    ? "finance"
+                    : "staff"
+                  : runway(s) != null && runway(s) < 3
+                    ? "danger"
+                    : s.health < 65
+                      ? "strain"
+                      : "intro",
+              );
         advisor.replaceChildren(
           small(who ? who.job : "MORNING BRIEF"),
           h(who ? who.name : t("오늘의 브리핑", "Today’s briefing")),
           p(line),
-          audio([{ role: who?.job || "CFO", text: line }]),
+          voiceLine.clip ? p(voiceLine.text) : nullNode(),
+          audio([voiceLine]),
           who
             ? btn(t("업무 맡기기", "Assign task"), () => {
                 selected = i;
@@ -1087,7 +1137,7 @@ export function renderWorld(c) {
               })
             : nullNode(),
           goBtn(t("경영회의 시작", "Start meeting"), () =>
-            propose(s.role === "CTO" ? 2 : s.role === "CFO" ? 4 : 3, true),
+            propose(playbooks[s.role].action, true),
           ),
           btn(t("바로 결정하기", "Decide now"), () => propose(0, false)),
         );
@@ -1099,6 +1149,7 @@ export function renderWorld(c) {
               parseFloat(node.style.left) + 7,
               parseFloat(node.style.top) + 6,
             );
+            node.classList.add("talking");
             node.append(div("vx-bubble", line));
           }
         }
@@ -1129,7 +1180,7 @@ export function renderWorld(c) {
       const n = el(
         "button",
         {
-          class: "vx-npc",
+          class: "vx-npc" + (i % 2 === 1 ? " working" : ""),
           style: "left:" + left + "%;top:" + top + "%;z-index:" + top,
           onclick: (e) => {
             e.stopPropagation();
@@ -1306,101 +1357,49 @@ export function renderWorld(c) {
     }
     view(meet ? meeting : decide);
   }
-  const speaker = (role) =>
-    ["CTO", "Product"].includes(role)
-      ? 0
-      : ["Investor", "CFO"].includes(role)
-        ? 1
-        : 2;
   function eventLabel(q, e) {
     const a = sectors[q.sector];
     return e.type === 3 ? (en ? a.eventEn : a.event) : tx(events[e.type]);
   }
   function localMeeting() {
-    const a = sectors[s.sector],
-      hire = projected(1),
-      custom = meta.question,
-      projection = projected(choice.action);
+    const a = choice.action,
+      lab = [2, 3, 4, 5, 6].includes(s.sector),
+      education = s.sector === 1;
     return [
-      {
-        role: "CTO",
-        text:
-          taskName() +
-          t("에 집중합시다. 준비도는 ", " needs focus. Readiness: ") +
-          pct(s.ready) +
-          (s.sector === 2
-            ? t(
-                "입니다. 65%까지는 신규 수주를 계산하지 않아요.",
-                "; no new orders before 65%.",
-              )
-            : t(
-                "입니다. 두 주만 더 개발하고 직접 시연하죠.",
-                "; give us two weeks to demo.",
-              )),
-      },
-      {
-        role: "CFO",
-        text:
-          t("개발팀과 생각이 달라요. ", "I disagree with engineering. ") +
-          (hire
-            ? t(
-                "지금 한 명 더 채용하면 30일 후 현금은 ",
-                "With one hire, day 30 cash would be ",
-              ) + money(hire.state.cash)
-            : t(
-                "우선 추가 좌석부터 확보해야 해요.",
-                "We need another seat first.",
-              )) +
-          " " +
-          risk(s),
-      },
-      {
-        role: "Growth",
-        text:
-          t(
-            "개발 전에 고객 20명에게 유료 제안을 해보죠. 현재 한 건당 ",
-            "Before building, pitch to 20 prospects at ",
-          ) +
-          money(s.price) +
-          t("을 낼 이유가 있을까요?", " per unit. Why pay?"),
-      },
-      {
-        role: "Customer",
-        text:
-          s.customer +
-          " · " +
-          t(
-            "시범 운영 후 무엇이 개선되면 계약할지 먼저 합의하고 싶어요.",
-            "Agree on what success looks like before the pilot.",
-          ),
-      },
-      {
-        role: "Product",
-        text:
-          tx(strategies[choice.action]) +
-          " · " +
-          (projection
-            ? t("30일 후 고객 ", "Customers after 30 days: ") +
-              projection.state.users +
-              " / "
-            : "") +
-          s.item.slice(0, 95) +
-          " · " +
-          (en ? a.eventEn : a.event) +
-          t(
-            "에 대비해 핵심 기능 한 가지만 먼저 검증하죠.",
-            " is a risk. Validate one feature first.",
-          ),
-      },
-      {
-        role: "Investor",
-        text:
-          (custom ? custom.slice(0, 100) + " — " : "") +
-          t(
-            "같은 시장에서 90일 뒤 현금과 고객이 어떻게 달라지는지 보여주세요.",
-            "Show me 90-day cash and customer outcomes under the same market.",
-          ),
-      },
+      spoken(
+        "CTO",
+        a === 1 ? "hire" : education ? "lesson" : lab ? "lab" : "tech",
+      ),
+      spoken(
+        "CFO",
+        a === 5 ? "equity" : a === 4 || s.cash < 0 ? "cut" : "cost",
+      ),
+      spoken(
+        "Growth",
+        s.retention < 85 || ["CXO", "CPO"].includes(s.role)
+          ? "retention"
+          : "growth",
+      ),
+      spoken(
+        "Customer",
+        education
+          ? "school"
+          : lab || [8, 11, 12, 15].includes(s.sector)
+            ? "supply"
+            : "client",
+      ),
+      spoken(
+        "Product",
+        a === 6 || s.security < 40
+          ? "security"
+          : s.health < 65 || a === 9
+            ? "team"
+            : "product",
+      ),
+      spoken(
+        "Investor",
+        a === 5 || (runway(s) != null && runway(s) < 3) ? "cash" : "capital",
+      ),
     ];
   }
   function projected(action) {
@@ -1410,17 +1409,52 @@ export function renderWorld(c) {
       return null;
     }
   }
+  function agendaFacts() {
+    let result;
+    try {
+      result = project(s, choice).state;
+    } catch {
+      return [];
+    }
+    return [
+      small(
+        t("안건 실행 시 예상 · ", "If approved · ") +
+          choice.days +
+          t("일 뒤", " days"),
+      ),
+      grid(
+        stat(t("현금", "Cash"), money(result.cash)),
+        stat(t("고객", "Customers"), n(result.users)),
+        stat(t("준비도", "Readiness"), pct(result.ready)),
+        stat(t("팀 상태", "Team health"), pct(result.health)),
+      ),
+    ];
+  }
   function meeting() {
     if (!minute.length) minute = localMeeting();
     const caption = div("vx-caption"),
-      pic = el("img", { src: art("board"), alt: "" }),
+      pic = div("vx-closeup"),
       stage = div("vx-board", pic, caption);
-    const show = (i) => {
+    const show = (i, manual = false) => {
+      if (manual) sound.stop();
       focus = i;
       const z = minute[i];
-      pic.style.transformOrigin = ["17% 20%", "51% 20%", "84% 20%"][
-        speaker(z.role)
-      ];
+      const index = Math.max(
+        0,
+        ["CTO", "CFO", "Growth", "Customer", "Product", "Investor"].indexOf(
+          z.role,
+        ),
+      );
+      pic.style.backgroundPosition =
+        (index % 3) * 50 + "% " + (index < 3 ? 0 : 100) + "%";
+      if (
+        pic.animate &&
+        !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+      )
+        pic.animate(
+          [{ transform: "scale(1.02)" }, { transform: "scale(1.095)" }],
+          { duration: 9000, easing: "ease-out", fill: "forwards" },
+        );
       caption.replaceChildren(
         small(i + 1 + " / " + minute.length + "  ·  " + z.role),
         p(z.text),
@@ -1479,9 +1513,11 @@ export function renderWorld(c) {
           "vx-stack",
           stage,
           row(
-            btn("‹", () => show((focus + minute.length - 1) % minute.length)),
+            btn("‹", () =>
+              show((focus + minute.length - 1) % minute.length, true),
+            ),
             btn(t("다음 의견 ›", "Next ›"), () =>
-              show((focus + 1) % minute.length),
+              show((focus + 1) % minute.length, true),
             ),
             audio(minute, show),
           ),
@@ -1501,6 +1537,10 @@ export function renderWorld(c) {
         ),
         card(
           h(s.role + "  /  " + s.name),
+          b(tx(playbooks[s.role].question)),
+          p(taskName()),
+          p(risk(s)),
+          ...agendaFacts(),
           pick(
             t("의논할 주제", "Agenda"),
             choice.action,
@@ -1756,7 +1796,7 @@ export function renderWorld(c) {
                 ),
                 t(
                   "투자 전 가치 1억 원 가정 · 보유 지분 희석",
-                  "Assumes ₩100M pre-money; ownership diluted",
+                  "Assumes " + money(1e8) + " pre-money; ownership diluted",
                 ),
                 t("보안 +25", "Security +25"),
                 t(
@@ -1854,7 +1894,7 @@ export function renderWorld(c) {
           "reflection",
         ),
         row(
-          goBtn(t("다음 출근", "Next day"), () => view(office)),
+          goBtn(t("다음 날", "Next day"), () => view(office)),
           btn(t("같은 날 다른 선택", "Replay another choice"), () => view(lab)),
           btn(t("결과 분석", "Analyze"), () => view(reports)),
         ),
@@ -1977,6 +2017,7 @@ export function renderWorld(c) {
     btn,
     goBtn,
     money,
+    fx,
     fold,
     pct,
     tx,
