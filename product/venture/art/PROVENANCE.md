@@ -52,3 +52,9 @@ Create an ultra photoreal cinematic Korean startup business drama contact sheet 
 ## en.mp3, ko.mp3
 
 Original English and Korean dialogue in clips.js. Offline synthetic speech rendered with Supertone Supertonic 2 (https://huggingface.co/Supertone/supertonic-2), using its preset voices. No model, speaker weights, cloned recordings or external speech API included. Runtime playback of custom text uses device speech synthesis.
+
+## M4 skinned actors and movement
+
+The photo assets above remain as backdrops and fallback views. The 3D cast uses [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) under the [MIT license](credits.html). The additional six GLBs are converted from Assets/Avatars/Adults. The cast.webp selector renders these alongside the six GLBs from module4/assets/humans. Names and ages are fictional profiles.
+
+poses.json contains sampled 10 Hz local rotations and hip offsets retargeted from Assets/Animations/all_animations_max_motextr_static: f_sit_chair_breathe_01, m_wave_01, m_idle_neutral_02, f_gestic_talk_neutral_01, m_gestic_presentation_left_01 and m_sit_chair_gestic_thoughtful. The optional live tracker uses MediaPipe Holistic Landmarker. lips.js contains timing data generated offline from the two ASNM narration tracks using Rhubarb Lip Sync 1.13.0.

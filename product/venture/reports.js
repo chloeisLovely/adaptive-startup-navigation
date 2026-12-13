@@ -1,3 +1,4 @@
+import { aim, groupName } from "./choices.js";
 import { playbooks, policy } from "./roles.js";
 import { fxNote } from "./currency.js";
 import { strategies, markets, sectors } from "./catalog.js";
@@ -516,6 +517,10 @@ export function analysisViews(ui) {
       card(
         h(t("다음 주 우선순위", "Priorities for next week")),
         p(risk(s)),
+        p(
+          t("현재 우선순위: ", "Current focus: ") +
+            (aim(s, en) || tx(playbooks[s.role].policy)),
+        ),
         p(tx(playbooks[s.role].next)),
         p(
           t("7일 안에 확인할 항목: ", "Within 7 days: ") +
@@ -618,7 +623,7 @@ export function analysisViews(ui) {
           [
             d.start.industry,
             d.start.item,
-            d.start.customer,
+            groupName(d.start, en),
             d.start.model,
             d.start.region,
           ]

@@ -1,3 +1,4 @@
+import { groups, prompts } from "./choices.js";
 import { playbooks, policy } from "./roles.js";
 import { sectors, rooms, markets, strategies } from "./catalog.js";
 const clamp = (n, max = 100) => Math.min(max, Math.max(0, n)),
@@ -24,7 +25,7 @@ export function validate(s) {
   integer(s.event, 0, 6);
   integer(s.mode, 0, 3);
   integer(s.seed, 0, 999999999);
-  integer(s.avatar, 0, 5);
+  integer(s.avatar, 0, 11);
   for (const k of [
     "name",
     "goal",
@@ -76,6 +77,30 @@ export function validate(s) {
     "annualRate",
   ])
     num(s[k], 0, 100);
+  const check = (items, max) => {
+    if (
+      !Array.isArray(items) ||
+      items.length > max ||
+      new Set(items).size !== items.length
+    )
+      fail();
+    for (const i of items) integer(i, 0, max - 1);
+  };
+  if (s.segments !== undefined) check(s.segments, groups.length);
+  if (s.otherBuyer !== undefined) str(s.otherBuyer, 160);
+  if (s.priorities !== undefined) {
+    if (
+      !s.priorities ||
+      typeof s.priorities !== "object" ||
+      Array.isArray(s.priorities)
+    )
+      fail();
+    for (const [key, v] of Object.entries(s.priorities)) {
+      if (!Object.hasOwn(prompts, key) || !v) fail();
+      check(v.items, prompts[key].length);
+      str(v.custom, 160);
+    }
+  }
   policy(s);
   num(s.demand, 0, 300);
   num(s.costIndex, 0, 300);
@@ -96,7 +121,7 @@ export function validate(s) {
     str(p.job, 100);
     str(p.type, 60);
     num(p.pay, 0, 1e10);
-    integer(p.avatar, 0, 5);
+    integer(p.avatar, 0, 11);
     num(p.skill, 0, 100);
   }
   return s;
@@ -372,6 +397,9 @@ export function project(input, a) {
       "item",
       "model",
       "customer",
+      "segments",
+      "otherBuyer",
+      "priorities",
       "name",
       "goal",
       "region",

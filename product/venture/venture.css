@@ -891,3 +891,122 @@ body.in-venture {
     transition: none;
   }
 }
+
+.vx-real:not(.vx-lite) :is(.vx-map, .vx-stage, .vx-closeup),
+.vx-real:not(.vx-lite) ~ .vx-row .vx-old-controls {
+  display: none;
+}
+.vx-old-controls {
+  display: contents;
+}
+.vx-viewport {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.57;
+  touch-action: none;
+  cursor: crosshair;
+}
+.vx-loading {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translate(-50%, -50%);
+  background: #152f28;
+  color: white;
+  padding: 12px 20px;
+  border-radius: 18px;
+  white-space: nowrap;
+}
+.vx .vx-id {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  font-size: clamp(10px, 1.1vw, 14px);
+  padding: 3px 10px;
+  min-height: 0;
+  background: #123d34e6;
+  color: #fff;
+  border: 1px solid #ffffff78;
+  border-radius: 30px;
+  white-space: nowrap;
+  max-width: 22%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vx .vx-id.owner {
+  background: #ffdf91;
+  color: #17271f;
+  font-weight: 750;
+  pointer-events: none;
+}
+.vx-controls button {
+  padding: 9px 14px;
+}
+.vx-board .vx-viewport {
+  aspect-ratio: 1.66;
+  cursor: default;
+}
+@media (max-width: 650px) {
+  .vx-frame .vx-viewport {
+    aspect-ratio: 1.26;
+  }
+  .vx .vx-id {
+    font-size: 10px;
+    padding: 3px 6px;
+  }
+}
+
+.vx-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.vx .vx-options button {
+  padding: 9px 14px;
+  font-size: 0.9rem;
+  min-height: 38px;
+}
+.vx .vx-options button[aria-pressed="true"] {
+  background: #155945;
+  color: white;
+}
+.vx .vx-options button[aria-pressed="true"]::before {
+  content: "✓  ";
+}
+.vx [hidden] {
+  display: none !important;
+}
+.vx-cast-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 7px;
+}
+.vx .vx-cast-grid .vx-avatar {
+  width: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #f6f5ee;
+}
+.vx .vx-avatar small {
+  font-size: clamp(10px, 1vw, 13px);
+  color: #254d43;
+}
+.vx .vx-cast-grid .vx-avatar.is {
+  background: #fff2c9;
+  border: 2px solid #167159;
+}
+.vx-cast {
+  display: block;
+  width: 100%;
+  aspect-ratio: 206/222;
+  border-radius: 13px;
+  background: url(art/cast.webp) 0 0/400% 300%;
+}
+.vx-employee .vx-cast {
+  width: 50px;
+}
+@media (max-width: 700px) {
+  .vx-cast-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

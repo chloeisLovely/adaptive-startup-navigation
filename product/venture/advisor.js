@@ -1,3 +1,4 @@
+import { aim, groupName } from "./choices.js";
 import { playbooks, policy } from "./roles.js";
 import { units } from "./currency.js";
 import { validateDiscussion } from "../agents.js";
@@ -29,6 +30,8 @@ export async function consult(
     sector: sectors[s.sector][lang],
     question: question.slice(0, 500),
     role: s.role,
+    target: groupName(s, lang === "en").slice(0, 400),
+    priority: aim(s, lang === "en").slice(0, 400),
     currency: fx.currency,
     cash: fx.value(s.cash),
     policy: tx(playbooks[s.role].policy),
