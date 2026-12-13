@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ASNM · Adaptive Startup Navigation Model</title>
-<meta name="description" content="창업 의사결정을 실제 자원 투입 전에 시험하는 AI 에이전트 기반 의사결정 지원 시스템. aSSIST MSTM 연구 프로토타입.">
+<meta name="description" content="창업 의사결정을 실제 자원 투입 전에 시험하는 AI 에이전트 기반 의사결정 지원 시스템.">
 <link rel="canonical" href="https://chloeislovely.github.io/adaptive-startup-navigation/">
 <link rel="alternate" hreflang="en" href="https://chloeislovely.github.io/adaptive-startup-navigation/en/">
 <link rel="alternate" hreflang="ko" href="https://chloeislovely.github.io/adaptive-startup-navigation/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="ASNM — Adaptive Startup Navigation Model">
-<meta property="og:description" content="창업자의 가정을 실제 자원 투입 전에 시험하는 AI 의사결정 지원 프로토타입.">
+<meta property="og:description" content="창업자의 가정을 실제 자원 투입 전에 시험하는 AI 의사결정 지원 서비스.">
 <meta property="og:url" content="https://chloeislovely.github.io/adaptive-startup-navigation/">
 <meta property="og:image" content="https://chloeislovely.github.io/adaptive-startup-navigation/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -2799,7 +2799,7 @@ input[type=range]::-webkit-slider-thumb{
     <div class="report-header">
       <div style="font-size:0.7rem;font-family:'Space Mono',monospace;color:var(--cyan2);margin-bottom:0.5rem;">ASNM COMPREHENSIVE REPORT</div>
       <div class="report-title" id="report-company-title">창업 전략 분석 보고서</div>
-      <div class="report-meta" id="report-meta">생성일: <span id="report-date"></span> &nbsp;|&nbsp; ASNM v2.0 · aSSIST MSTM</div>
+      <div class="report-meta" id="report-meta">생성일: <span id="report-date"></span> &nbsp;|&nbsp; ASNM</div>
     </div>
 
     <div class="final-score-row">
@@ -4097,7 +4097,7 @@ async function sendChatMessage(){
   
   try {
     const context = buildSimContextText();
-    const systemPrompt = `당신은 ASNM(연구 프로토타입) 안에서 창업자의 설계를 돕는 경험 많은 조언자입니다.
+    const systemPrompt = `당신은 ASNM 안에서 창업자의 설계를 돕는 경험 많은 조언자입니다.
 
 [현재 사용자 입력 정보]
 ${context || '(아직 입력 없음)'}

@@ -1,3 +1,4 @@
+import {dailyBrief} from '../venture/brief.js';
 import {marketInputs} from '../journey/market.js';
 import {assistInputs,disposeInputs} from '../journey/inputs.js';
 import {builder} from '../service/builder.js';
@@ -38,15 +39,17 @@ export function mountWorkspace(host,mode,lang='ko',navigate=null){
  host.append(el('div',{class:'tw-row tw-between tw-toolbar'},el('a',{href:new URL(lang==='en'?'en/':'',root).href,text:'ASNM · If Lab'}),details(t('내 프로젝트 · 저장','My projects · save'),pick,button(t('새 프로젝트','New project'),()=>{const p=newProject(uuid());store.save(p);project=p;loadError='';rerender();}),button(t('JSON 저장','Export JSON'),()=>download(JSON.stringify(project,null,2),'ASNM-project-'+project.id+'.json')),button(t('가져오기','Import'),()=>file.click()),el('a',{class:'tw-button',href:projectURL(mode,lang==='ko'?'en':'ko'),onclick:e=>{if(store.volatile){e.preventDefault();mountWorkspace(host,mode,lang==='ko'?'en':'ko');}},text:lang==='ko'?'EN':'한국어'}))),file,status);
  const nav=el('nav',{class:'tw-row tw-nav','aria-label':t('프로젝트 단계','Project stages')},...[[t('1 시장','1 Market'),'market'],[t('2 창업자','2 Founder'),'founder'],[t('3 회사 구성','3 Builder'),'builder'],[t('4 결정 체험','4 World'),'world'],[t('통합 보고서','Report'),'report']].map(([label,id])=>button(label,()=>go(id),{'aria-current':mode===id?'step':false})));
  host.append(nav);if(project.entryQuestion)host.append(note(t('나의 질문: ','Your question: ')+project.entryQuestion));const pane=el('div',{class:'tw-stack',id:'tw-pane'});host.append(pane);
- const c={host:pane,project,lang,t,save,go,rerender,notify:m=>status.textContent=m,setProject:p=>{project=p;},projectURL,store};
- if(mode==='market')market(c);else if(mode==='founder')founderExperience(c,founder);else if(mode==='builder'){pane.classList.add('tw-builder-layout');const main=el('div',{class:'tw-stack'});pane.append(main);builder({...c,host:main});}else if(mode==='report')import('./report.js').then(({renderReport})=>{if(pane.isConnected)renderReport(c);});else if(mode==='world')import('./world.js').then(async({renderWorld})=>{if(pane.isConnected){const cleanup=await renderWorld(c);if(pane.isConnected)disposeView=cleanup||(()=>{});else cleanup?.();}}).catch(e=>status.textContent=e.message);
+ const entry=mode==='world'?params.get('problem'):null;if(mode==='world')params.delete('problem');
+ const resume=params.get('run');if(mode==='world')params.delete('run');
+ const c={resume,demo:entry==='demo',fromBuilder:!!(project.simulation||project.briefSignal)&&!entry,host:pane,project,lang,t,save,go,rerender,notify:m=>status.textContent=m,setProject:p=>{project=p;},projectURL,store};
+ if(mode==='market')market(c);else if(mode==='founder')founderExperience(c,founder);else if(mode==='builder'){pane.classList.add('tw-builder-layout');const main=el('div',{class:'tw-stack'});pane.append(main);builder({...c,host:main});}else if(mode==='report')import('./report.js').then(({renderReport})=>{if(pane.isConnected)renderReport(c);});else if(mode==='world')(params.get('analysis')==='1'?import('./world.js'):import('../venture/app.js')).then(async({renderWorld})=>{if(pane.isConnected){const cleanup=await renderWorld(c);if(pane.isConnected)disposeView=cleanup||(()=>{});else cleanup?.();}}).catch(e=>status.textContent=e.message);
  if(['market','founder','builder'].includes(mode))pane.append(advisorPanel({lang,mode,getProject:()=>project,save,onRoute:id=>go({m1:'market',m2:'founder',m3a:'builder',m4:'world'}[id])}));
  if(['founder','builder'].includes(mode))assistInputs(pane,c);
  if(store.volatile)status.textContent=t('자동 저장 불가 · JSON으로 저장하세요.','Autosave unavailable · export JSON.');
 }
 function title(c,kicker,ko,en,whyKo,whyEn){c.host.append(el('div',{class:'tw-kicker',text:kicker}),el('h1',{text:c.t(ko,en)}),el('p',{text:c.t(whyKo,whyEn)}));}
 function market(c){const {project:p,t,save,host,rerender}=c;title(c,'DISCOVER / MODULE 01','어떤 분야의 문제를 풀고 싶나요?','Which problem would you like to explore?','분야를 골라 연결하고, 풀어볼 문제와 사업의 준비 조건을 함께 찾아보세요.','Connect sectors and explore a problem alongside what it takes to build the venture.');
- host.append(marketInputs(c));
+ host.append(dailyBrief(c),marketInputs(c));
  host.append(companyPanel({...c,project:{marketDraft:p.marketDraft,opportunity:p.opportunity}}));
  const b=p.opportunity;if(!b)return;
  host.append(card(el('h2',{text:'My Opportunity Brief'}),el('p',{text:b.topic}),note(b.uncertainty),el('p',{text:t('먼저 고객을 정하고 최근 문제·대안·지불 의사를 확인하세요. 아래 제안은 산업별 조사 결과가 아닌 검증 출발점입니다.','Choose a customer and check their recent problem, alternatives and willingness to pay. The proposals below are starting templates, not industry research.')})));

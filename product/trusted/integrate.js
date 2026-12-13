@@ -25,7 +25,7 @@ export function installTrusted(){
  window.addEventListener('asnm:barl-complete',event=>{getActiveProject().barl=structuredClone(event.detail);saveActiveProject();});
  window.addEventListener('asnm:module3-complete',event=>{
   document.getElementById('trusted-legacy-handoff')?.remove();
-  const handoff=el('div',{class:'trusted',id:'trusted-legacy-handoff'},el('h2',{text:t('이 회사로 V6 경영 미션 체험','Experience V6 missions with this company')}),button(t('기존 결과를 보존하고 연결 →','Preserve & connect these results →'),()=>{adoptLegacy(event.detail);location.assign(projectURL('world',lang));},{class:'tw-primary'}));
+  const handoff=el('div',{class:'trusted',id:'trusted-legacy-handoff'},el('h2',{text:t('이 회사로 경영 미션 체험','Experience missions with this company')}),button(t('기존 결과를 보존하고 연결 →','Preserve & connect these results →'),()=>{adoptLegacy(event.detail);location.assign(projectURL('world',lang));},{class:'tw-primary'}));
   const target=document.getElementById('page-result');target.append(handoff);
  });
 }

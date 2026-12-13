@@ -98,6 +98,9 @@ export function validateProject(data){
  if(p.quickCheck?.answers&&(!Array.isArray(p.quickCheck.answers)||p.quickCheck.answers.length>10||p.quickCheck.answers.some(v=>!['V','A','C','T','I','S'].includes(v))))throw Error('Invalid quick answers');
  if(p.entryQuestion!==undefined&&typeof p.entryQuestion!=='string')throw Error('Invalid question');
  if(p.assessment.step!==undefined&&(!Number.isInteger(p.assessment.step)||p.assessment.step<0||p.assessment.step>18))throw Error('Invalid assessment step');
+ if(p.company.spaceId!==undefined&&(!Number.isInteger(p.company.spaceId)||p.company.spaceId<0||p.company.spaceId>=12))throw Error('Invalid office');
+ if(p.briefSignal&&(!record(p.briefSignal)||typeof p.briefSignal.title!=='string'||p.briefSignal.title.length>600))throw Error('Invalid signal');
+ if(p.briefPrefs){const a=p.briefPrefs;if(!record(a)||!Number.isInteger(a.sector)||a.sector<0||a.sector>16||!['app','email','kakao'].includes(a.channel)||typeof a.time!=='string'||![a.stars,a.log].every(l=>Array.isArray(l)&&l.length<=500&&l.every(x=>typeof x==='string'&&x.length<=4096)))throw Error('Invalid preferences')}
  migrateBuilder(p.company); if(!Number.isInteger(p.company.step)||p.company.step<0||p.company.step>5)throw Error('Invalid builder step'); validateBarl(p.barl);validateEcosystem(p.ecosystem);
  if(p.worldUI&&(!['CEO','CTO','CFO','Growth','Product'].includes(p.worldUI.role)||!missions.some(m=>m.id===p.worldUI.mission)))throw Error('Invalid role or mission');
  for(const [k,v] of Object.entries(p.company))if(k!=='step'&&typeof v!=='string'&&typeof v!=='number')throw Error('Invalid company field');

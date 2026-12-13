@@ -36,7 +36,7 @@ const entryChoice=(label,index,fn,href='')=>{
  node.append(el('span',{class:'p-entry-label',text:label}),el('span',{class:'p-entry-art p-entry-art-'+index,'aria-hidden':'true'}));
  return node;
 };
-home.prepend(el('main',{class:'p-entry-shell p-start'},el('p',{class:'p-kicker',text:'ASNM · STARTUP DECISION SIMULATOR'}),screenTitle(t('당신의 창업 아이디어,\n실제로 시작해도 괜찮을까요?','Your startup idea.\nReady to make it real?')),el('div',{class:'p-entry-choices'},
+home.prepend(el('main',{class:'p-entry-shell p-start'},el('p',{class:'p-kicker',text:'ASNM · YOUR VENTURE. YOUR DECISIONS. YOUR FUTURE.'}),screenTitle(t('당신의 창업 아이디어,\n실제로 시작해도 괜찮을까요?','Your startup idea.\nReady to make it real?')),el('div',{class:'p-entry-choices'},
  entryChoice(t('전체 창업여정 선택하기','Explore the full journey'),0,()=>{track('full_journey_start');open('journey');}),
  entryChoice(t('지금 고민부터 시작하기','Start with your question'),1,()=>open('questions')),
  entryChoice(t('3분 데모','3-minute demo'),2,()=>track('demo_start'),world('','demo'))
@@ -86,6 +86,7 @@ installTrusted();
 installShell(lang);
 home.querySelector('h1').after(el('p',{class:'v6-hero-sub',text:t('돈과 시간을 쓰기 전에, 중요한 가정과 다음 결정을 먼저 실험하세요.','Test your assumptions and next decisions before spending real time and money.')}));
 
+home.querySelector('.p-entry-choices').after(el('a',{href:world('office'),style:'display:inline-block;margin:12px auto;color:#9ae7ff;text-underline-offset:4px',text:t('내 기업 이어하기 · 수업 시작 →','Resume a venture · Start a class →')}));
 const extraProblems=[['m1','고객은 정말 이 문제를 겪고 있을까요?','Do customers really have this problem?'],['m3a','개발을 외주로 맡겨도 될까요?','Should I outsource development?'],['m4','가격을 올려도 괜찮을까요?','Should I raise prices?'],['m4','지금 투자를 받아야 할까요?','Should I raise funding now?'],['m4','새로운 시장에 진입할까요?','Should I enter a new market?'],['m3a','혼자 시작할까, 팀을 꾸릴까요?','Start solo or build a team?']];
 const questionGrid=questions.querySelector('.p-question-grid');
 for(const [id,k,e] of extraProblems){const q=t(k,e),b=button('',()=>goModule(id,q),'p-question-card');b.dataset.module=id;b.append(el('span',{text:q}),el('small',{text:moduleInfo.find(m=>m[0]===id)[2]+' →'}));questionGrid.append(b);}
