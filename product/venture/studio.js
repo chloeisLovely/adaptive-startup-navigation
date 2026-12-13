@@ -1,4 +1,7 @@
-import { desks, chairs, plants, people, paths, obstacles } from "./routes.js";
+import { paths } from "./routes.js";
+import { layout, lens } from "./sets.js";
+import { displayName } from "./profiles.js";
+import { prepare, buildSet, photographicActor } from "./scenery.js";
 import { modelURL, poses, rig } from "./rig.js";
 import { capture } from "./capture.js";
 const url = (n) => new URL(n, import.meta.url).href;
@@ -26,198 +29,9 @@ async function engine() {
     await script("../../module4/assets/humans/babylonjs.loaders.min.js");
   return BABYLON;
 }
-function room(B, scene, meeting, art, cpu) {
-  const materials = {};
-  const V = B.Vector3;
-  const mat = (color) => {
-    if (!materials[color]) {
-      const m = new B.StandardMaterial(color, scene);
-      m.diffuseColor = B.Color3.FromHexString(color);
-      m.specularColor.setAll(0.06);
-      materials[color] = m;
-    }
-    return materials[color];
-  };
-  function place(m, x, y, z, color) {
-    m.position.set(x, y, z);
-    m.material = mat(color);
-    m.isPickable = false;
-    return m;
-  }
-  const box = (x, y, z, width, height, depth, col) =>
-    place(
-      B.MeshBuilder.CreateBox("interior", { width, height, depth }, scene),
-      x,
-      y,
-      z,
-      col,
-    );
-  const oak = "#b77e55",
-    ivory = "#f2ebde",
-    ink = "#253c3b",
-    brass = "#c39855",
-    sage = "#697f74";
-  const backdrop = B.MeshBuilder.CreatePlane(
-    "windows",
-    { width: 15, height: 7.8 },
-    scene,
-  );
-  backdrop.position.set(0, 2.6, 4.65);
-  backdrop.isPickable = false;
-  const bg = new B.StandardMaterial("daylight", scene);
-  bg.disableLighting = true;
-  bg.emissiveTexture = new B.Texture(url("./art/" + art + ".webp"), scene);
-  bg.emissiveColor.setAll(0.88);
-  backdrop.material = bg;
-  if (cpu) {
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement("canvas");
-      c.width = img.width;
-      c.height = img.height;
-      const g = c.getContext("2d");
-      g.translate(0, c.height);
-      g.scale(1, -1);
-      g.drawImage(img, 0, 0);
-      bg.cpuMap = g.getImageData(0, 0, c.width, c.height);
-    };
-    img.src = url("./art/" + art + ".webp");
-  }
-  for (const x of [-5.6, -3.1, 0, 3.1, 5.6])
-    box(x, 2.55, 4.56, 0.075, 5.2, 0.12, ink);
-  box(0, 0.38, 4.45, 12, 0.76, 0.22, sage);
-  box(0, 0.76, 4.44, 12, 0.07, 0.34, oak);
-  const floor = box(0, -0.065, 0, 11.5, 0.13, 8.8, "#ffffff");
-  floor.isPickable = true;
-  floor.metadata = { floor: true };
-  const tex = new B.DynamicTexture(
-    "parquet",
-    { width: 1024, height: 1024 },
-    scene,
-    false,
-  );
-  const c = tex.getContext();
-  for (let i = 0; i < 24; i++) {
-    c.fillStyle = ["#d5b596", "#dbbd9e", "#dab998", "#ddbf9f", "#d3b391"][
-      i % 5
-    ];
-    c.fillRect(0, i * 43, 1024, 43);
-    c.fillStyle = "#79513532";
-    c.fillRect(0, i * 43, 1024, 1);
-    for (let j = 0; j < 4; j++)
-      c.fillRect(j * 320 + (i % 3) * 96, i * 43, 1, 43);
-    for (let j = 0; j < 18; j++) {
-      c.fillStyle = j % 2 ? "#6b36200a" : "#ffffff0c";
-      c.fillRect((i * 143 + j * 71) % 1024, i * 43 + j * 2, 84, 1);
-    }
-  }
-  tex.update();
-  floor.material.diffuseTexture = tex;
-  if (cpu) floor.material.cpuMap = c.getImageData(0, 0, 1024, 1024);
-  if (meeting) return;
-  for (const x of [-5.68, 5.68]) {
-    box(x, 1.3, 0, 0.15, 2.6, 8.9, ivory);
-    for (let i = 0; i < 18; i++)
-      box(x * 0.982, 1.35, i * 0.225 - 1.55, 0.07, 2.7, 0.08, oak);
-  }
-  const pad = box(-2.65, 0.008, -2.04, 4.1, 0.014, 2.4, "#699189");
-  pad.isPickable = true;
-  pad.metadata = { floor: true };
-  for (const [x, z, w, d] of desks) {
-    const desk = box(x, 0.78, z, w, 0.1, d, oak);
-    desk.isPickable = true;
-    desk.metadata = { desk: true };
-    for (const a of [-1, 1])
-      for (const b of [-1, 1])
-        box(
-          x + a * (w / 2 - 0.12),
-          0.37,
-          z + b * (d / 2 - 0.11),
-          0.06,
-          0.74,
-          0.06,
-          ink,
-        );
-    for (const offset of w > 2 ? [-0.64, 0.64] : [0]) {
-      const a = x + offset;
-      box(a, 0.864, z, 0.37, 0.055, 0.23, ink);
-      box(a, 1.04, z, 0.08, 0.38, 0.07, ink);
-      box(a, 1.26, z, 0.78, 0.47, 0.045, ink);
-      box(a, 1.26, z - 0.025, 0.733, 0.405, 0.01, "#426370");
-      for (let i = 0; i < 5; i++)
-        box(
-          a - 0.18 + i * 0.08,
-          1.14 + 0.019 * i,
-          z - 0.035,
-          0.055,
-          0.05 + i * 0.038,
-          0.008,
-          "#95daca",
-        );
-      box(a, 0.846, z - 0.31, 0.48, 0.03, 0.17, "#eae8dd");
-    }
-  }
-  for (const [i, [x, z]] of chairs.entries()) {
-    const color = i ? "#197263" : "#bb603b";
-    for (const o of [
-      box(x, 0.445, z, 0.67, 0.1, 0.64, color),
-      box(x, 0.77, z + 0.32, 0.67, 0.65, 0.095, color),
-    ]) {
-      o.isPickable = true;
-      o.metadata = { seat: i };
-    }
-    for (const a of [-1, 1])
-      for (const b of [-1, 1])
-        box(x + a * 0.26, 0.2, z + b * 0.22, 0.05, 0.4, 0.05, brass);
-  }
-  for (const [x, z] of plants) {
-    place(
-      B.MeshBuilder.CreateCylinder(
-        "pot",
-        {
-          height: 0.55,
-          diameterTop: 0.49,
-          diameterBottom: 0.33,
-          tessellation: 24,
-        },
-        scene,
-      ),
-      x,
-      0.275,
-      z,
-      ivory,
-    );
-    for (let i = 0; i < 10; i++) {
-      const a = i * 2.4,
-        m = place(
-          B.MeshBuilder.CreateSphere(
-            "leaf",
-            {
-              segments: 6,
-              diameterX: 0.14,
-              diameterY: 0.8 + 0.28 * Math.sin(i),
-              diameterZ: 0.06,
-            },
-            scene,
-          ),
-          x + 0.13 * Math.cos(a),
-          0.86 + 0.16 * Math.cos(i),
-          z + 0.13 * Math.sin(a),
-          ["#385d3d", "#487453", "#759451"][i % 3],
-        );
-      m.rotation.set(0.44 * Math.sin(a), 0, -0.44 * Math.cos(a));
-    }
-  }
-  for (const m of Object.values(materials)) {
-    const items = scene.meshes.filter((x) => x.material === m && !x.isPickable);
-    if (items.length > 1) {
-      const joined = B.Mesh.MergeMeshes(items, true, true);
-      if (joined) joined.isPickable = false;
-    }
-  }
-}
 export function studio({
   failed,
+  motion,
   lite,
   host,
   s,
@@ -251,7 +65,37 @@ export function studio({
     seated = 0,
     gesture = "",
     until = 0;
-  const map = paths(obstacles(s.staff.length));
+  const set = layout(s.sector, s.staff.length),
+    { people, approach, seat: anchor } = set;
+  const map = paths(set.colliders);
+  let liveRig, loadingRig, portrait;
+  async function perform(fn) {
+    if (motion || liveRig) {
+      fn();
+      return;
+    }
+    if (!actors[0]) return;
+    if (!loadingRig) {
+      label.textContent = t("3D 동작 준비 중…", "Preparing 3D motion…");
+      host.append(label);
+      loadingRig = loadRig()
+        .then((actor) => {
+          if (dead || !actor) return;
+          liveRig = actor;
+          liveRig.root.setEnabled(false);
+        })
+        .catch(() => {
+          loadingRig = null;
+          if (!dead)
+            notice(t("동작을 불러오지 못했습니다.", "Motion unavailable."));
+        })
+        .finally(() => label.remove());
+    }
+    await loadingRig;
+    if (liveRig && !dead) fn();
+  }
+  let loadRig,
+    tracking = false;
   if (!map.valid(pos)) pos = [0, -1.1];
   const canvas = document.createElement("canvas"),
     label = document.createElement("span");
@@ -290,13 +134,12 @@ export function studio({
     path = points;
   }
   function sit(i) {
-    const [x, z] = chairs[i];
     if (seat !== -1 || targetSeat !== -1) {
       targetSeat = -1;
       path = [];
       return;
     }
-    route([x, z - 0.86], i);
+    perform(() => route(approach, 0));
   }
   const keys = new Set();
   function key(e) {
@@ -360,7 +203,12 @@ export function studio({
   let camButton, chairButton;
   const mocap = capture((state) => {
     if (!camButton) return;
-    const active = !["off", "denied", "error", "unsupported"].includes(state);
+    const active = (tracking = ![
+      "off",
+      "denied",
+      "error",
+      "unsupported",
+    ].includes(state));
     camButton.textContent = active
       ? t("카메라 끄기", "Stop camera")
       : t("내 동작 따라 하기", "Mirror my movements");
@@ -395,18 +243,16 @@ export function studio({
     }[state];
   });
   if (!meeting) {
-    button("−", () => (zoom = Math.max(0.88, zoom - 0.16)));
+    button("−", () => (zoom = Math.max(1, zoom - 0.16)));
     button("+", () => (zoom = Math.min(1.85, zoom + 0.16)));
-    chairButton = button(t("의자에 앉기", "Sit down"), () =>
-      sit(pos[0] < -2.7 ? 0 : 1),
-    );
-    button(t("인사", "Wave"), () => act("wave", 2.7));
-    button(t("발표", "Present"), () => act("present", 6));
-    button(t("내 자리", "Desk"), () => route([-3.25, 0.13]));
-    button(t("개발팀", "Project area"), () => route([3.1, 0.13]));
+    chairButton = button(t("의자에 앉기", "Sit down"), () => sit(0));
+    button(t("인사", "Wave"), () => perform(() => act("wave", 2.7)));
+    button(t("발표", "Present"), () => perform(() => act("present", 6)));
+    button(t("내 자리", "Desk"), () => route([set.reverse ? -1.1 : 1.1, 0.75]));
+    button(t("작업 구역", "Project area"), () => route([0, 1.42]));
     camButton = button(t("내 동작 따라 하기", "Mirror my movements"), () => {
       heading = Math.PI;
-      mocap.start();
+      perform(() => mocap.start());
     });
     controls.append(captureText);
     mocap.stop();
@@ -477,7 +323,10 @@ export function studio({
   }
 
   async function init() {
-    const [B, library] = await Promise.all([engine(), poses()]);
+    const [B, pictures] = await Promise.all([
+      engine(),
+      prepare(motion ? [art] : [art, "people", "founders", "gestures"]),
+    ]);
     if (dead) return;
     const V = B.Vector3;
     const isGPU =
@@ -515,7 +364,7 @@ export function studio({
       scene,
     );
     keyLight.intensity = 1.12;
-    room(B, scene, meeting, art, cpu);
+    buildSet(B, scene, cpu, pictures.get(art), set, meeting);
     const raster = cpu?.software(B, canvas, scene, cam, meeting, lite);
     if (raster && !meeting) canvas.addEventListener("pointerdown", raster.pick);
     if (meeting) {
@@ -538,7 +387,9 @@ export function studio({
     observer.observe(canvas);
     resize();
     const assets = new Map();
-    async function add(i) {
+    async function makeRig(i) {
+      const library = await poses();
+      if (dead) return;
       const id = roster[i];
       if (!assets.has(id))
         assets.set(
@@ -577,9 +428,17 @@ export function studio({
         );
       const asset = await assets.get(id);
       if (dead) return;
-      const person = rig(B, scene, asset, library, i);
+      return rig(B, scene, asset, library, i);
+    }
+    loadRig = () => makeRig(0);
+    async function add(i) {
+      const person = motion
+        ? await makeRig(i)
+        : photographicActor(B, scene, cpu, pictures, roster[i], i);
+      if (!person || dead) return;
+      if (!i && !motion) portrait = person;
       actors[i] = person;
-      person.root.rotation.y = Math.PI;
+      person.root.rotation.y = motion ? Math.PI : 0;
       if (meeting)
         person.root.position.y = [0, -0.055, 0, -0.055, 0, -0.055][i] || 0;
       if (meeting) person.root.setEnabled(i === chosen);
@@ -616,7 +475,7 @@ export function studio({
         tag.className = "vx-id" + (i ? "" : " owner");
         tag.textContent = i
           ? s.staff[i - 1].name + status(s.staff[i - 1])
-          : s.leader || s.role;
+          : displayName(s);
         if (i) {
           tag.type = "button";
           tag.onclick = () => talk(i - 1);
@@ -652,27 +511,45 @@ export function studio({
       const moving = !meeting && move(dt),
         speech = lip();
       if (!meeting) {
-        const y = zoom > 1 ? (zoom - 1) * 0.98 : 0,
-          ax = pos[0] * y,
-          az = pos[1] * y;
-        const scale = Math.max(1, 1.48 / runtime.getAspectRatio(cam)) / zoom;
-        cam.position.set(ax, 0.75 + 6.1 * scale, az - 9.2 * scale);
-        cam.setTarget(new V(ax, 0.75, az));
+        cam.fov = 2 * Math.atan(lens.half / zoom);
+        const pan = Math.min(1, (1 - 1 / zoom) * 1.7);
+        cam.position.set(0, lens.y, lens.z);
+        cam.setTarget(
+          new V(pos[0] * pan, lens.y + lens.z * lens.slope, pos[1] * pan),
+        );
+
         const text =
           seat !== -1 || targetSeat !== -1
             ? t("일어서기", "Stand up")
             : t("의자에 앉기", "Sit down");
         if (chairButton.textContent !== text) chairButton.textContent = text;
       }
+      if (liveRig) {
+        const use = tracking || seat !== -1 || (!!gesture && time < until);
+        portrait.root.setEnabled(!use);
+        liveRig.root.setEnabled(use);
+        actors[0] = use ? liveRig : portrait;
+      }
       for (const [i, h] of actors.entries()) {
         if (!h || (meeting && i !== chosen)) continue;
         const me = !meeting && !i,
           speaking = i === chosen ? speech : null;
         if (me) {
-          h.root.position.set(pos[0], 0, pos[1] + 0.86 * seated);
-          const angle = heading - h.root.rotation.y;
-          h.root.rotation.y +=
-            Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 13);
+          h.root.position.set(
+            pos[0] + (anchor[0] - pos[0]) * seated,
+            0,
+            pos[1] + (anchor[1] - pos[1]) * seated,
+          );
+          if (h === portrait) {
+            if (moving) h.root.scaling.x = Math.sin(heading) < -0.1 ? -1 : 1;
+          } else {
+            const angle =
+              (seat !== -1 ? Math.PI + (set.reverse ? 0.8 : -0.8) : heading) -
+              h.root.rotation.y;
+            h.root.rotation.y +=
+              Math.atan2(Math.sin(angle), Math.cos(angle)) *
+              Math.min(1, dt * 13);
+          }
         }
         const sitting = me && seat !== -1 && seated > 0.5;
         if (me && moving) gesture = "";
@@ -703,7 +580,9 @@ export function studio({
           canvas.clientHeight,
         );
         tags.forEach((tag, i) => {
-          const p = actors[i].head().add(new V(0, 0.31, 0));
+          const p = actors[i]
+            .head()
+            .add(new V(0, motion || actors[i] === liveRig ? 0.25 : 0.03, 0));
           const a = V.Project(
             p,
             B.Matrix.Identity(),

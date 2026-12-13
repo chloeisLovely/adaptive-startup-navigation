@@ -1,35 +1,5 @@
-// metres. Boxes are shared by the renderer and the route planner.
-export const desks = [
-  [-3.35, 2.5, 2.9, 1.05],
-  [3.35, 2.5, 2.9, 1.05],
-  [3.86, -1.9, 1.85, 1.1],
-];
-export const plants = [
-  [-5, 3.45, 0.6, 0.6],
-  [5, 3.45, 0.6, 0.6],
-  [-5, -3.35, 0.65, 0.65],
-  [5, -3.35, 0.65, 0.65],
-];
-export const chairs = [
-  [-3.5, -1.9, 0.7, 0.72],
-  [-1.95, -1.9, 0.7, 0.72],
-];
-export const people = [
-  [-2.25, 1.05],
-  [2.25, 1.05],
-  [-4.2, 1.05],
-  [4.2, 1.05],
-  [-0.8, 2.95],
-  [0.8, 2.95],
-];
-export const bounds = [-5.1, 5.1, -3.6, 3.65];
-export const obstacles = (count) => [
-  ...desks,
-  ...chairs,
-  ...plants,
-  ...people.slice(0, count).map(([x, z]) => [x, z, 0.87, 0.87]),
-];
-const radius = 0.43;
+const bounds = [-4.55, 4.55, -3.6, 3.65];
+const radius = 0.39;
 export function paths(boxes) {
   const rects = boxes.map(([x, z, w, d]) => [
     x - w / 2 - radius,

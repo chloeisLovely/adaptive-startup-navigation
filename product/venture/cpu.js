@@ -115,9 +115,14 @@ export function software(B, canvas, scene, cam, meeting, lite) {
             const yy =
               (uv[ia + 1] * u * A + uv[ib + 1] * v * D + uv[ic + 1] * r * E) /
               Z;
+            const tx = mat.clamped
+                ? Math.max(0, Math.min(0.999999, xx))
+                : xx - Math.floor(xx),
+              ty = mat.clamped
+                ? Math.max(0, Math.min(0.999999, yy))
+                : yy - Math.floor(yy);
             const ix =
-              ((((yy - Math.floor(yy)) * tex.height) | 0) * tex.width +
-                (((xx - Math.floor(xx)) * tex.width) | 0)) *
+              (((ty * tex.height) | 0) * tex.width + ((tx * tex.width) | 0)) *
               4;
             if (tex.data[ix + 3] < 95) continue;
             rr = tex.data[ix];

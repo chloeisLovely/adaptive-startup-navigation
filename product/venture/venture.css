@@ -724,7 +724,7 @@ body.in-venture {
     grid-row: 3;
   }
   .vx-start .vx-space img {
-    aspect-ratio: 3.3;
+    aspect-ratio: 2;
   }
 }
 .vx-map {
@@ -903,7 +903,7 @@ body.in-venture {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1.57;
+  aspect-ratio: 1.5;
   touch-action: none;
   cursor: crosshair;
 }
@@ -947,9 +947,6 @@ body.in-venture {
   cursor: default;
 }
 @media (max-width: 650px) {
-  .vx-frame .vx-viewport {
-    aspect-ratio: 1.26;
-  }
   .vx .vx-id {
     font-size: 10px;
     padding: 3px 6px;
@@ -982,10 +979,16 @@ body.in-venture {
   gap: 7px;
 }
 .vx .vx-cast-grid .vx-avatar {
+  padding: 3px 3px 7px;
+  display: grid;
+  gap: 5px;
   width: 100%;
   border-radius: 16px;
   overflow: hidden;
   background: #f6f5ee;
+}
+.vx .vx-persona label {
+  flex: 0 1 auto;
 }
 .vx .vx-avatar small {
   font-size: clamp(10px, 1vw, 13px);
@@ -998,15 +1001,15 @@ body.in-venture {
 .vx-cast {
   display: block;
   width: 100%;
-  aspect-ratio: 206/222;
+  aspect-ratio: 1;
   border-radius: 13px;
-  background: url(art/cast.webp) 0 0/400% 300%;
+  background-repeat: no-repeat;
 }
 .vx-employee .vx-cast {
   width: 50px;
 }
 @media (max-width: 700px) {
   .vx-cast-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

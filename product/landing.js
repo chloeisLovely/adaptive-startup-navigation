@@ -7,7 +7,7 @@ import {routeQuestion} from './question-router.js';
 import {setEntryQuestion,getActiveProject,saveActiveProject} from './trusted/workspace.js';
 import {installTrusted} from './trusted/integrate.js';
 const lang=document.documentElement.lang==='en'?'en':'ko',t=(ko,en)=>lang==='ko'?ko:en;
-const root=new URL('../',import.meta.url),world=(problem='',mode='')=>mode==='demo'?new URL(`module4/?lang=${lang}&mode=demo`,root).href:new URL(`product/trusted/index.html?lang=${lang}&mode=world${problem?'&problem='+problem:''}`,root).href;
+const root=new URL('../',import.meta.url),world=(problem='',mode='')=>mode==='demo'?new URL(`product/trusted/index.html?lang=${lang}&mode=world&problem=demo`,root).href:new URL(`product/trusted/index.html?lang=${lang}&mode=world${problem?'&problem='+problem:''}`,root).href;
 const home=document.getElementById('page-home');
 const button=(text,fn,cls='')=>el('button',{type:'button',class:cls,text,onclick:fn});
 // Keep the original research and module markup intact; the entry screens replace only its presentation.

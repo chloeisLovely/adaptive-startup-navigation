@@ -125,7 +125,9 @@ export function resizeTeam(q, total, person, sectors, en) {
       i,
       i === 0 ? "CFO" : en ? sectors[q.sector].jobEn : sectors[q.sector].job,
     );
-    item.avatar = [6, 9, 8, 2, 10, 7, 5, 11, 0, 4, 3, 1][i % 12];
+    item.avatar = [
+      6, 9, 12, 13, 15, 14, 8, 2, 10, 7, 5, 11, 0, 4, 3, 1, 16, 17,
+    ][i % 18];
     q.staff.push(item);
   }
   q.teamChosen = true;

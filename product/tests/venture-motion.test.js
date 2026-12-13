@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { paths, obstacles, chairs, people } from "../venture/routes.js";
+import { paths } from "../venture/routes.js";
+import { layout } from "../venture/sets.js";
+import { displayName, venue } from "../venture/profiles.js";
 import { sectors } from "../venture/catalog.js";
 import { groupName, aim, resizeTeam } from "../venture/choices.js";
 import {
@@ -12,26 +14,39 @@ import {
   payroll,
 } from "../venture/engine.js";
 
-test("Floor paths reach both seats and all visible colleagues without crossing furniture", () => {
-  const map = paths(obstacles(6)),
-    origin = [0, -1.1];
-  assert.equal(map.clear([-4.7, -1.9], [0.5, -1.9]), false);
-  for (const [x, z] of obstacles(6))
-    assert.deepEqual(map.route(origin, [x, z]), []);
-  for (const goal of [
-    ...chairs.map(([x, z]) => [x, z - 0.86]),
-    ...people.map(([x, z]) => [x, z - 1.04]),
-    [-4, -3.3],
-  ]) {
-    const route = map.route(origin, goal);
-    assert.deepEqual(route.at(-1), goal);
-    let a = origin;
-    for (const b of route) {
-      for (let i = 0; i <= 100; i++)
-        assert.ok(map.valid(a.map((v, j) => v + ((b[j] - v) * i) / 100)));
-      a = b;
+test("Each venue has clear routes to its lounge and six coworkers", () => {
+  assert.equal(new Set(sectors.map((_, i) => venue(i))).size, sectors.length);
+  for (const [i] of sectors.entries()) {
+    const { colliders, people, approach } = layout(i, 6),
+      origin = [0, -1.1];
+    const map = paths(colliders);
+    for (const [x, z] of colliders)
+      assert.deepEqual(map.route(origin, [x, z]), []);
+    for (const goal of [
+      approach,
+      [0, 1.42],
+      ...people.map(([x, z]) => [x, z - 1.04]),
+    ]) {
+      const route = map.route(origin, goal);
+      assert.deepEqual(route.at(-1), goal);
+      let a = origin;
+      for (const b of route) {
+        for (let i = 0; i <= 100; i++)
+          assert.ok(map.valid(a.map((v, j) => v + ((b[j] - v) * i) / 100)));
+        a = b;
+      }
     }
   }
+});
+test("Identity follows a renamed founder through an office edit without altering the initial state", () => {
+  const s = start({ ...seedState(), avatar: 17 });
+  assert.equal(displayName(s), "Jun");
+  const a = plan(s);
+  a.settings = { leader: "Chloe", avatar: 12 };
+  const out = project(s, a).state;
+  assert.equal(displayName(JSON.parse(JSON.stringify(out))), "Chloe");
+  assert.equal(displayName(s), "Jun");
+  assert.equal(displayName({ ...out, leader: " " }), "Grace");
 });
 test("Headcount includes founder, respects room capacity and accounts for each new salary", () => {
   const q = seedState();

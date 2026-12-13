@@ -1,3 +1,4 @@
+import { displayName } from "./profiles.js";
 import { aim, groupName } from "./choices.js";
 import { playbooks, policy } from "./roles.js";
 import { fxNote } from "./currency.js";
@@ -461,7 +462,7 @@ export function analysisViews(ui) {
     main.append(
       title(
         "VENTURE EXPERIENCE REPORT  /  DAY " + s.day,
-        s.name + "   ·   " + s.role,
+        s.name + "   ·   " + displayName(s) + " / " + s.role,
         s.goal || s.item,
       ),
       stats(s),

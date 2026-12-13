@@ -14,6 +14,7 @@ const avatarFiles = [
 ];
 const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v));
 export function modelURL(index) {
+  if (index >= 12) index = [0, 5, 4, 3, 2, 10][index - 12];
   return new URL(
     (index < 6 ? "../../module4/assets/humans/" : "./art/") +
       avatarFiles[index] +

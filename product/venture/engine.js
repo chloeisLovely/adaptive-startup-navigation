@@ -1,3 +1,4 @@
+import { profiles } from "./profiles.js";
 import { groups, prompts } from "./choices.js";
 import { playbooks, policy } from "./roles.js";
 import { sectors, rooms, markets, strategies } from "./catalog.js";
@@ -25,7 +26,7 @@ export function validate(s) {
   integer(s.event, 0, 6);
   integer(s.mode, 0, 3);
   integer(s.seed, 0, 999999999);
-  integer(s.avatar, 0, 11);
+  integer(s.avatar, 0, profiles.length - 1);
   for (const k of [
     "name",
     "goal",
@@ -121,7 +122,7 @@ export function validate(s) {
     str(p.job, 100);
     str(p.type, 60);
     num(p.pay, 0, 1e10);
-    integer(p.avatar, 0, 11);
+    integer(p.avatar, 0, profiles.length - 1);
     num(p.skill, 0, 100);
   }
   return s;
