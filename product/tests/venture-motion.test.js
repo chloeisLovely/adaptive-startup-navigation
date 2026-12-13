@@ -2,7 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { paths } from "../venture/routes.js";
 import { layout } from "../venture/sets.js";
-import { displayName, venue } from "../venture/profiles.js";
+import {
+  castFor,
+  speakerMap,
+  profiles,
+  displayName,
+  venue,
+} from "../venture/profiles.js";
 import { sectors } from "../venture/catalog.js";
 import { groupName, aim, resizeTeam } from "../venture/choices.js";
 import {
@@ -78,4 +84,37 @@ test("Audience choices survive plan edits, switch languages and keep role-specif
   assert.equal(s.otherBuyer, undefined);
   for (const segments of [[-1], [9], [2, 2]])
     assert.throws(() => start({ ...s, segments }));
+});
+
+test("Every founder keeps the same portrait across office and meeting, including legacy duplicates", () => {
+  for (let avatar = 0; avatar < profiles.length; avatar++) {
+    const q = seedState();
+    q.avatar = avatar;
+    q.staff = Array.from({ length: 17 }, (_, i) =>
+      person(q, i, i === 0 ? "CFO" : "CTO"),
+    );
+    const saved = JSON.stringify(q);
+    const cast = castFor(q);
+    assert.equal(cast[0].avatar, avatar);
+    assert.equal(new Set(cast.map((p) => p.avatar)).size, 18);
+    assert.equal(JSON.stringify(q), saved);
+    const speakers = speakerMap(cast);
+    assert.equal(speakers.get("CFO"), 1);
+    assert.equal(speakers.get("CTO"), 2);
+    assert.deepEqual(cast, castFor(JSON.parse(saved)));
+  }
+});
+test("No synthetic speakers in a solo company or after a team edit", () => {
+  const q = seedState();
+  q.staff = [];
+  assert.deepEqual([...speakerMap(castFor(q)).values()], Array(6).fill(0));
+  q.staff = [
+    { job: "개발자", name: "윤", avatar: 14 },
+    { job: "재무", name: "현", avatar: 17 },
+  ];
+  const cast = castFor(q);
+  const people = speakerMap(cast);
+  assert.equal(cast[people.get("CTO")].name, "윤");
+  assert.equal(cast[people.get("CFO")].avatar, 17);
+  for (const i of people.values()) assert.ok(cast[i]);
 });

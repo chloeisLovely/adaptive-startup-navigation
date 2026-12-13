@@ -1,36 +1,6 @@
 // Software rasterizer for devices where WebGL is disabled. Babylon still drives the
-// scene graph, picked rays, skeletons and face morphs.
-export async function textures(bytes) {
-  const data = new DataView(bytes.buffer),
-    length = data.getUint32(12, true);
-  const doc = JSON.parse(
-    new TextDecoder().decode(bytes.subarray(20, 20 + length)),
-  );
-  const maps = {};
-  await Promise.all(
-    doc.materials.map(async (m) => {
-      const slot = m.pbrMetallicRoughness.baseColorTexture;
-      if (!slot) return;
-      const img = doc.images[doc.textures[slot.index].source];
-      const view = doc.bufferViews[img.bufferView],
-        start = length + 28 + (view.byteOffset || 0);
-      const bitmap = await createImageBitmap(
-        new Blob([bytes.subarray(start, start + view.byteLength)], {
-          type: img.mimeType,
-        }),
-      );
-      const can = document.createElement("canvas");
-      can.width = bitmap.width;
-      can.height = bitmap.height;
-      const c = can.getContext("2d");
-      c.drawImage(bitmap, 0, 0);
-      maps[m.name] = c.getImageData(0, 0, can.width, can.height);
-      bitmap.close();
-    }),
-  );
-  return maps;
-}
-export function software(B, canvas, scene, cam, meeting, lite) {
+// scene graph, picked rays and portrait meshes.
+export function software(B, canvas, scene, cam, lite) {
   const ctx = canvas.getContext("2d", { alpha: false });
   let w, h, frame, zBuffer, pixels;
   const vps = new WeakMap(),
@@ -39,10 +9,7 @@ export function software(B, canvas, scene, cam, meeting, lite) {
     const mat = m.material;
     if (!mat || !m.isEnabled() || !m.isVisible || !m.getTotalVertices()) return;
     m.computeWorldMatrix(true);
-    m.skeleton?.prepare(true);
-    const points = m.skeleton
-      ? m.getPositionData(true, true)
-      : m.getVerticesData("position");
+    const points = m.getVerticesData("position");
     const indices = m.getIndices(),
       uv = m.getVerticesData("uv");
     const world = m.getWorldMatrix(),
@@ -96,7 +63,6 @@ export function software(B, canvas, scene, cam, meeting, lite) {
       const A = 1 / p[a + 2],
         D = 1 / p[b + 2],
         E = 1 / p[c + 2];
-      const sh = m.skeleton ? 1.04 : 1;
       for (let j = y0; j <= y1; j++)
         for (let k = x0; k <= x1; k++) {
           const u = ((by - cy) * (k - cx) + (cx - bx) * (j - cy)) / det;
@@ -124,6 +90,13 @@ export function software(B, canvas, scene, cam, meeting, lite) {
             const ix =
               (((ty * tex.height) | 0) * tex.width + ((tx * tex.width) | 0)) *
               4;
+            if (mat.contact) {
+              const weight = 1 - tex.data[ix + 3] / 255;
+              const jx = at * 4;
+              for (let k = 0; k < 3; k++) pixels[jx + k] *= weight;
+              zBuffer[at] = Z;
+              continue;
+            }
             if (tex.data[ix + 3] < 95) continue;
             rr = tex.data[ix];
             gg = tex.data[ix + 1];
@@ -136,9 +109,9 @@ export function software(B, canvas, scene, cam, meeting, lite) {
             gg = pixels[jx + 1] * 0.74;
             bb = pixels[jx + 2] * 0.74;
           }
-          pixels[jx] = rr * sh;
-          pixels[jx + 1] = gg * sh;
-          pixels[jx + 2] = bb * sh;
+          pixels[jx] = rr;
+          pixels[jx + 1] = gg;
+          pixels[jx + 2] = bb;
           pixels[jx + 3] = 255;
         }
     }
@@ -147,7 +120,7 @@ export function software(B, canvas, scene, cam, meeting, lite) {
     resize() {
       w = canvas.width = lite
         ? 440
-        : Math.min(meeting ? 760 : 840, Math.max(480, canvas.clientWidth));
+        : Math.min(840, Math.max(480, canvas.clientWidth));
       h = canvas.height = Math.round(
         (w * canvas.clientHeight) / Math.max(1, canvas.clientWidth),
       );

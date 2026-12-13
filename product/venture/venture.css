@@ -368,26 +368,9 @@ body.in-venture {
   min-height: auto;
 }
 .vx-body {
-  background-image: url(art/people.webp);
-  background-size: 600% 100%;
-  aspect-ratio: 1/2;
   width: 100%;
+  background-repeat: no-repeat;
   filter: drop-shadow(2px 4px 2px #24160955);
-}
-.f1 {
-  background-position: 20%;
-}
-.f2 {
-  background-position: 40%;
-}
-.f3 {
-  background-position: 60%;
-}
-.f4 {
-  background-position: 80%;
-}
-.f5 {
-  background-position: 100%;
 }
 .vx-frame,
 .vx-board {
@@ -474,27 +457,43 @@ body.in-venture {
 .vx button.vx-npc:has(.vx-bubble) {
   z-index: 110 !important;
 }
-.vx-closeup {
-  width: 100%;
-  aspect-ratio: 1.664;
-  transform: scale(1.02);
-  background: url(art/board.webp) 0 0 / 300% 200%;
-}
 .vx-board {
   background: #102721;
   isolation: isolate;
 }
-
-.vx-caption {
-  z-index: 1;
+.vx-conversation {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1080/490;
+  background: #18372d;
+}
+.vx-meeting-room {
   position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: linear-gradient(transparent, #071a17e6 32%);
-  padding: 70px 6% 5%;
-  max-height: 100%;
-  overflow: auto;
+  inset: -6%;
+  background-size: cover;
+  background-position: center 39%;
+  filter: blur(4px) brightness(0.83);
+}
+.vx-conversation canvas {
+  position: relative;
+  width: 100%;
+  display: block;
+  filter: drop-shadow(0 8px 12px #111b1b44);
+}
+.vx-conversation::after {
+  content: "";
+  position: absolute;
+  inset: 70% 0 0;
+  background: linear-gradient(transparent, #102721);
+}
+.vx-caption {
+  padding: 0 6% 5%;
+  overflow-wrap: anywhere;
+}
+.vx .vx-caption strong {
+  display: block;
+  color: white;
+  margin: 6px 0;
 }
 .vx-caption p {
   color: white;
@@ -799,46 +798,11 @@ body.in-venture {
   transform-origin: 50% 95%;
   animation: breathe 5s ease-in-out infinite;
 }
-.vx-stage .f0 {
-  --hand: 4.9%;
-}
-.vx-stage .f1 {
-  --hand: 23.6%;
-}
-.vx-stage .f2 {
-  --hand: 42.15%;
-}
-.vx-stage .f3 {
-  --hand: 60.2%;
-}
-.vx-stage .f4 {
-  --hand: 78.55%;
-}
-.vx-stage .f5 {
-  --hand: 97%;
-}
-.vx-stage :is(.walking, .talking, .working) .vx-body {
-  background-image: url(art/gestures.webp);
-  background-size: 674% 300%;
-  background-position: var(--hand) var(--pose);
-  width: 174%;
-  aspect-ratio: 0.87;
-  margin-left: -37%;
-}
-.vx-stage .working {
-  --pose: 100%;
-}
 .vx-stage .working .vx-body {
   animation: notes 4.7s ease-in-out infinite;
 }
-.vx-stage .talking {
-  --pose: 50%;
-}
 .vx-stage .talking .vx-body {
   animation: gesture 3s ease-in-out infinite;
-}
-.vx-stage .walking {
-  --pose: 0%;
 }
 .vx-stage .walking.leftward .vx-body {
   scale: -1 1;
@@ -892,7 +856,7 @@ body.in-venture {
   }
 }
 
-.vx-real:not(.vx-lite) :is(.vx-map, .vx-stage, .vx-closeup),
+.vx-real:not(.vx-lite) :is(.vx-map, .vx-stage),
 .vx-real:not(.vx-lite) ~ .vx-row .vx-old-controls {
   display: none;
 }

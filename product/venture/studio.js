@@ -1,8 +1,7 @@
 import { paths } from "./routes.js";
 import { layout, lens } from "./sets.js";
-import { displayName } from "./profiles.js";
+import { castFor } from "./profiles.js";
 import { prepare, buildSet, photographicActor } from "./scenery.js";
-import { modelURL, poses, rig } from "./rig.js";
 import { capture } from "./capture.js";
 const url = (n) => new URL(n, import.meta.url).href;
 const scripts = new Map();
@@ -25,13 +24,10 @@ function script(src) {
 }
 async function engine() {
   if (!globalThis.BABYLON) await script("../../module4/vendor/babylon.js");
-  if (!BABYLON.SceneLoader.IsPluginForExtensionAvailable(".glb"))
-    await script("../../module4/assets/humans/babylonjs.loaders.min.js");
   return BABYLON;
 }
 export function studio({
   failed,
-  motion,
   lite,
   host,
   s,
@@ -40,14 +36,12 @@ export function studio({
   talk,
   lip,
   notice,
-  meeting = false,
   position = [0, -1.1],
   onPlace = () => {},
   status = () => "",
 }) {
-  const roster = meeting
-    ? [0, 10, 9, 8, 7, 6]
-    : [s.avatar, ...s.staff.slice(0, 6).map((p) => p.avatar)];
+  const cast = castFor(s).slice(0, 7),
+    roster = cast.map((p) => p.avatar);
   let dead = false,
     runtime,
     scene,
@@ -56,7 +50,8 @@ export function studio({
     chosen = 0,
     actors = [],
     time = 0,
-    zoom = 1;
+    zoom = 1,
+    targetZoom = 1;
   let pos = position,
     heading = Math.PI,
     path = [],
@@ -68,46 +63,16 @@ export function studio({
   const set = layout(s.sector, s.staff.length),
     { people, approach, seat: anchor } = set;
   const map = paths(set.colliders);
-  let liveRig, loadingRig, portrait;
-  async function perform(fn) {
-    if (motion || liveRig) {
-      fn();
-      return;
-    }
-    if (!actors[0]) return;
-    if (!loadingRig) {
-      label.textContent = t("3D 동작 준비 중…", "Preparing 3D motion…");
-      host.append(label);
-      loadingRig = loadRig()
-        .then((actor) => {
-          if (dead || !actor) return;
-          liveRig = actor;
-          liveRig.root.setEnabled(false);
-        })
-        .catch(() => {
-          loadingRig = null;
-          if (!dead)
-            notice(t("동작을 불러오지 못했습니다.", "Motion unavailable."));
-        })
-        .finally(() => label.remove());
-    }
-    await loadingRig;
-    if (liveRig && !dead) fn();
-  }
-  let loadRig,
-    tracking = false;
   if (!map.valid(pos)) pos = [0, -1.1];
   const canvas = document.createElement("canvas"),
     label = document.createElement("span");
   canvas.className = "vx-viewport";
   canvas.setAttribute(
     "aria-label",
-    meeting
-      ? t("3D 경영회의", "3D meeting")
-      : t(
-          "3D 사무실 · 바닥 터치 또는 방향키",
-          "3D office · tap floor or use arrows",
-        ),
+    t(
+      "3D 사무실 · 바닥 터치 또는 방향키",
+      "3D office · tap floor or use arrows",
+    ),
   );
   label.className = "vx-loading";
   label.textContent = t("3D 공간 준비 중…", "Loading 3D…");
@@ -133,13 +98,13 @@ export function studio({
     targetSeat = chair;
     path = points;
   }
-  function sit(i) {
+  function sit() {
     if (seat !== -1 || targetSeat !== -1) {
       targetSeat = -1;
       path = [];
       return;
     }
-    perform(() => route(approach, 0));
+    route(approach, 0);
   }
   const keys = new Set();
   function key(e) {
@@ -149,7 +114,6 @@ export function studio({
     }
     if (
       dead ||
-      meeting ||
       e.ctrlKey ||
       e.metaKey ||
       e.altKey ||
@@ -203,12 +167,7 @@ export function studio({
   let camButton, chairButton;
   const mocap = capture((state) => {
     if (!camButton) return;
-    const active = (tracking = ![
-      "off",
-      "denied",
-      "error",
-      "unsupported",
-    ].includes(state));
+    const active = !["off", "denied", "error", "unsupported"].includes(state);
     camButton.textContent = active
       ? t("카메라 끄기", "Stop camera")
       : t("내 동작 따라 하기", "Mirror my movements");
@@ -242,24 +201,22 @@ export function studio({
       ),
     }[state];
   });
-  if (!meeting) {
-    button("−", () => (zoom = Math.max(1, zoom - 0.16)));
-    button("+", () => (zoom = Math.min(1.85, zoom + 0.16)));
-    chairButton = button(t("의자에 앉기", "Sit down"), () => sit(0));
-    button(t("인사", "Wave"), () => perform(() => act("wave", 2.7)));
-    button(t("발표", "Present"), () => perform(() => act("present", 6)));
-    button(t("내 자리", "Desk"), () => route([set.reverse ? -1.1 : 1.1, 0.75]));
-    button(t("작업 구역", "Project area"), () => route([0, 1.42]));
-    camButton = button(t("내 동작 따라 하기", "Mirror my movements"), () => {
-      heading = Math.PI;
-      perform(() => mocap.start());
-    });
-    controls.append(captureText);
-    mocap.stop();
-    document.addEventListener("keydown", key);
-    document.addEventListener("keyup", key);
-    window.addEventListener("blur", reset);
-  }
+  button("−", () => (targetZoom = Math.max(1, targetZoom - 0.16)));
+  button("+", () => (targetZoom = Math.min(1.85, targetZoom + 0.16)));
+  chairButton = button(t("의자에 앉기", "Sit down"), sit);
+  button(t("인사", "Wave"), () => act("wave", 2.7));
+  button(t("발표", "Present"), () => act("present", 6));
+  button(t("내 자리", "Desk"), () => route([set.reverse ? -1.1 : 1.1, 0.75]));
+  button(t("작업 구역", "Project area"), () => route([0, 1.42]));
+  camButton = button(t("내 동작 따라 하기", "Mirror my movements"), () => {
+    heading = Math.PI;
+    mocap.start();
+  });
+  controls.append(captureText);
+  mocap.stop();
+  document.addEventListener("keydown", key);
+  document.addEventListener("keyup", key);
+  window.addEventListener("blur", reset);
   function act(name, duration) {
     path = [];
     targetSeat = -1;
@@ -300,10 +257,6 @@ export function studio({
       route([x, z - 1.04]);
     }
   }
-  function focus(i) {
-    chosen = i;
-    actors.forEach((a, j) => a?.root.setEnabled(i === j));
-  }
   function dispose() {
     dead = true;
     reset();
@@ -325,7 +278,7 @@ export function studio({
   async function init() {
     const [B, pictures] = await Promise.all([
       engine(),
-      prepare(motion ? [art] : [art, "people", "founders", "gestures"]),
+      prepare([art, "people", "founders"]),
     ]);
     if (dead) return;
     const V = B.Vector3;
@@ -355,23 +308,10 @@ export function studio({
     cam = new B.FreeCamera("camera", new V(0, 6.85, -9.2), scene);
     cam.minZ = 0.035;
     cam.fov = 0.75;
-    const sky = new B.HemisphericLight("sky", new V(0.15, 1, -0.4), scene);
-    sky.groundColor = new B.Color3(0.66, 0.62, 0.57);
-    sky.intensity = 1.05;
-    const keyLight = new B.DirectionalLight(
-      "key",
-      new V(0.45, -0.75, 0.5),
-      scene,
-    );
-    keyLight.intensity = 1.12;
-    buildSet(B, scene, cpu, pictures.get(art), set, meeting);
-    const raster = cpu?.software(B, canvas, scene, cam, meeting, lite);
-    if (raster && !meeting) canvas.addEventListener("pointerdown", raster.pick);
-    if (meeting) {
-      cam.position.set(0, 1.64, -1.38);
-      cam.fov = 0.48;
-      cam.setTarget(new V(0, 1.52, 0));
-    } else cam.setTarget(new V(0, 0.78, 0));
+    buildSet(B, scene, cpu, pictures.get(art), set);
+    const raster = cpu?.software(B, canvas, scene, cam, lite);
+    if (raster) canvas.addEventListener("pointerdown", raster.pick);
+    cam.setTarget(new V(0, 0.78, 0));
     function resize() {
       if (dead) return;
       if (raster) {
@@ -386,120 +326,43 @@ export function studio({
     observer = new ResizeObserver(resize);
     observer.observe(canvas);
     resize();
-    const assets = new Map();
-    async function makeRig(i) {
-      const library = await poses();
-      if (dead) return;
-      const id = roster[i];
-      if (!assets.has(id))
-        assets.set(
-          id,
-          (async () => {
-            if (!cpu) {
-              const a = await B.SceneLoader.LoadAssetContainerAsync(
-                "",
-                modelURL(id),
-                scene,
-              );
-              for (const m of a.materials) {
-                m.metallic = 0;
-                m.roughness = 0.85;
-                m.emissiveColor?.setAll(0.025);
-              }
-              return a;
-            }
-            const bytes = new Uint8Array(
-              await (await fetch(modelURL(id))).arrayBuffer(),
-            );
-            if (dead) return;
-            const [a, maps] = await Promise.all([
-              B.SceneLoader.LoadAssetContainerAsync(
-                "",
-                bytes,
-                scene,
-                null,
-                ".glb",
-              ),
-              cpu.textures(bytes),
-            ]);
-            for (const m of a.materials) m.cpuMap = maps[m.name];
-            return a;
-          })(),
-        );
-      const asset = await assets.get(id);
-      if (dead) return;
-      return rig(B, scene, asset, library, i);
-    }
-    loadRig = () => makeRig(0);
-    async function add(i) {
-      const person = motion
-        ? await makeRig(i)
-        : photographicActor(B, scene, cpu, pictures, roster[i], i);
-      if (!person || dead) return;
-      if (!i && !motion) portrait = person;
+    function add(i) {
+      const [x, z] = i === 0 ? pos : people[i - 1];
+      const person = photographicActor(
+        B,
+        scene,
+        cpu,
+        pictures,
+        roster[i],
+        i,
+        x,
+      );
       actors[i] = person;
-      person.root.rotation.y = motion ? Math.PI : 0;
-      if (meeting)
-        person.root.position.y = [0, -0.055, 0, -0.055, 0, -0.055][i] || 0;
-      if (meeting) person.root.setEnabled(i === chosen);
-      else {
-        const [x, z] = i === 0 ? pos : people[i - 1];
-        person.root.position.set(x, 0, z);
-        const disc = B.MeshBuilder.CreateDisc(
-          "contact",
-          { radius: 0.31, tessellation: 30 },
-          scene,
-        );
-        disc.rotation.x = Math.PI / 2;
-        disc.parent = person.root;
-        disc.position.y = 0.023;
-        disc.isPickable = false;
-        const shade = new B.StandardMaterial("shade", scene);
-        shade.diffuseColor = new B.Color3(0.065, 0.12, 0.09);
-        shade.alpha = 0.29;
-        shade.cpuMap = null;
-        disc.material = shade;
-        if (!i) {
-          const circle = B.MeshBuilder.CreateTorus(
-            "you",
-            { diameter: 0.83, thickness: 0.045, tessellation: 48 },
-            scene,
-          );
-          circle.position.y = 0.033;
-          circle.parent = person.root;
-          circle.isPickable = false;
-          circle.material = new B.StandardMaterial("gold", scene);
-          circle.material.emissiveColor = new B.Color3(1, 0.71, 0.21);
-        }
-        const tag = document.createElement(i ? "button" : "span");
-        tag.className = "vx-id" + (i ? "" : " owner");
-        tag.textContent = i
-          ? s.staff[i - 1].name + status(s.staff[i - 1])
-          : displayName(s);
-        if (i) {
-          tag.type = "button";
-          tag.onclick = () => talk(i - 1);
-        }
-        host.append(tag);
-        tags[i] = tag;
+      person.root.position.set(x, 0, z);
+      const tag = document.createElement(i ? "button" : "span");
+      tag.className = "vx-id" + (i ? "" : " owner");
+      tag.textContent = i
+        ? s.staff[i - 1].name + status(s.staff[i - 1])
+        : cast[0].name;
+      if (i) {
+        tag.type = "button";
+        tag.onclick = () => talk(i - 1);
       }
+      host.append(tag);
+      tags[i] = tag;
       person.animate(0.04, "idle", null, null, false);
       if (!i) label.remove();
     }
-    if (!meeting)
-      scene.onPointerDown = (e, hit) => {
-        const meta = hit.pickedMesh?.metadata;
-        if (meta?.seat != null) sit(meta.seat);
-        else if (meta?.actor > 0) talk(meta.actor - 1);
-        else if (meta?.floor) route([hit.pickedPoint.x, hit.pickedPoint.z]);
-        else if (meta?.desk)
-          notice(
-            t(
-              "책상 앞의 빈 바닥을 누르세요.",
-              "Tap the floor beside the desk.",
-            ),
-          );
-      };
+    scene.onPointerDown = (e, hit) => {
+      const meta = hit.pickedMesh?.metadata;
+      if (meta?.seat != null) sit();
+      else if (meta?.actor > 0) talk(meta.actor - 1);
+      else if (meta?.floor) route([hit.pickedPoint.x, hit.pickedPoint.z]);
+      else if (meta?.desk)
+        notice(
+          t("책상 앞의 빈 바닥을 누르세요.", "Tap the floor beside the desk."),
+        );
+    };
     let previous = 0;
     function render() {
       if (dead) return;
@@ -508,48 +371,32 @@ export function studio({
       const dt = Math.min(0.12, (now - previous) / 1000 || 0.016);
       previous = now;
       time += dt;
-      const moving = !meeting && move(dt),
+      const moving = move(dt),
         speech = lip();
-      if (!meeting) {
-        cam.fov = 2 * Math.atan(lens.half / zoom);
-        const pan = Math.min(1, (1 - 1 / zoom) * 1.7);
-        cam.position.set(0, lens.y, lens.z);
-        cam.setTarget(
-          new V(pos[0] * pan, lens.y + lens.z * lens.slope, pos[1] * pan),
-        );
+      zoom += (targetZoom - zoom) * (1 - Math.exp(-8 * dt));
+      cam.fov = 2 * Math.atan(lens.half / zoom);
+      const pan = Math.min(1, (1 - 1 / zoom) * 1.7);
+      cam.position.set(0, lens.y, lens.z);
+      cam.setTarget(
+        new V(pos[0] * pan, lens.y + lens.z * lens.slope, pos[1] * pan),
+      );
 
-        const text =
-          seat !== -1 || targetSeat !== -1
-            ? t("일어서기", "Stand up")
-            : t("의자에 앉기", "Sit down");
-        if (chairButton.textContent !== text) chairButton.textContent = text;
-      }
-      if (liveRig) {
-        const use = tracking || seat !== -1 || (!!gesture && time < until);
-        portrait.root.setEnabled(!use);
-        liveRig.root.setEnabled(use);
-        actors[0] = use ? liveRig : portrait;
-      }
+      const text =
+        seat !== -1 || targetSeat !== -1
+          ? t("일어서기", "Stand up")
+          : t("의자에 앉기", "Sit down");
+      if (chairButton.textContent !== text) chairButton.textContent = text;
       for (const [i, h] of actors.entries()) {
-        if (!h || (meeting && i !== chosen)) continue;
-        const me = !meeting && !i,
+        if (!h) continue;
+        const me = !i,
           speaking = i === chosen ? speech : null;
         if (me) {
+          const slide = seated * seated * (3 - 2 * seated);
           h.root.position.set(
-            pos[0] + (anchor[0] - pos[0]) * seated,
+            pos[0] + (anchor[0] - pos[0]) * slide,
             0,
-            pos[1] + (anchor[1] - pos[1]) * seated,
+            pos[1] + (anchor[1] - pos[1]) * slide,
           );
-          if (h === portrait) {
-            if (moving) h.root.scaling.x = Math.sin(heading) < -0.1 ? -1 : 1;
-          } else {
-            const angle =
-              (seat !== -1 ? Math.PI + (set.reverse ? 0.8 : -0.8) : heading) -
-              h.root.rotation.y;
-            h.root.rotation.y +=
-              Math.atan2(Math.sin(angle), Math.cos(angle)) *
-              Math.min(1, dt * 13);
-          }
         }
         const sitting = me && seat !== -1 && seated > 0.5;
         if (me && moving) gesture = "";
@@ -563,37 +410,40 @@ export function studio({
               ? gesture
               : speaking
                 ? "talk"
-                : meeting || me
+                : me
                   ? "idle"
                   : (time + i * 5) % 21 < 3
                     ? "wave"
                     : (time + i * 4) % 23 < 6
                       ? "present"
                       : "idle";
-        h.animate(dt, mode, speaking, me ? mocap.read() : null, sitting);
+        h.animate(
+          dt,
+          mode,
+          speaking,
+          me ? mocap.read() : null,
+          me ? seated : 0,
+          me ? Math.sin(heading) : 0,
+        );
       }
       if (raster) raster.render();
       else scene.render();
-      if (!meeting) {
-        const view = cam.viewport.toGlobal(
-          canvas.clientWidth,
-          canvas.clientHeight,
+      const view = cam.viewport.toGlobal(
+        canvas.clientWidth,
+        canvas.clientHeight,
+      );
+      tags.forEach((tag, i) => {
+        const p = actors[i].head().add(new V(0, 0.042, 0));
+        const a = V.Project(
+          p,
+          B.Matrix.Identity(),
+          scene.getTransformMatrix(),
+          view,
         );
-        tags.forEach((tag, i) => {
-          const p = actors[i]
-            .head()
-            .add(new V(0, motion || actors[i] === liveRig ? 0.25 : 0.03, 0));
-          const a = V.Project(
-            p,
-            B.Matrix.Identity(),
-            scene.getTransformMatrix(),
-            view,
-          );
-          tag.style.left = a.x + "px";
-          tag.style.top = a.y + "px";
-          tag.hidden = a.z < 0 || a.z > 1;
-        });
-      }
+        tag.style.left = a.x + "px";
+        tag.style.top = a.y + "px";
+        tag.hidden = a.z < 0 || a.z > 1;
+      });
     }
     runtime.runRenderLoop(() => {
       try {
@@ -602,10 +452,10 @@ export function studio({
         fail(e);
       }
     });
-    await add(0);
+    add(0);
     for (let i = 1; i < roster.length && !dead; i++)
       try {
-        await add(i);
+        add(i);
       } catch (e) {
         if (!dead)
           notice(
@@ -630,5 +480,5 @@ export function studio({
     );
   }
   init().catch(fail);
-  return { controls, dispose, choose, focus };
+  return { controls, dispose, choose };
 }

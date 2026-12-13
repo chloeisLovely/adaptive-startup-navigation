@@ -29,16 +29,52 @@ const plans = [
   [2.12, 1.96, -0.38, 2.76],
   [1.12, 1.23, 0.22, 2.85],
 ];
+// Seat cushions in the room artwork (normalised by a common 275x183
+// reference viewport). Unproject at seat height, not at the floor.
+const cushions = [
+  [188, 131],
+  [193, 126],
+  [185, 135],
+  [226, 129],
+  [38, 153],
+  [38, 153],
+  [37, 153],
+  [38, 153],
+  [33, 140],
+  [31, 137],
+  [32, 139],
+  [36, 145],
+  [35, 139],
+  [36, 140],
+  [37, 140],
+  [38, 141],
+  [249, 128],
+];
+function seatAnchor(i) {
+  const [x, y] = cushions[i],
+    h = lens.y - 0.43;
+  const tangent = ((2 * y) / 183 - 1) * lens.half;
+  const d = (h * (1 - tangent * lens.slope)) / (tangent + lens.slope);
+  return [
+    (((2 * x) / 275 - 1) * lens.half * lens.aspect * (d + lens.slope * h)) /
+      Math.hypot(1, lens.slope),
+    lens.z + d,
+  ];
+}
 export function layout(i, count) {
   const [left, right, edge, back] = plans[i],
     reverse = i < 4 || i === 16;
+  // Keep the middle aisle free, with staggered conversation groups between
+  // the front furniture and equipment at the rear of each individual venue.
+  const near = edge + 1.5,
+    far = back - 0.43;
   const people = [
-    [-1.85, 1.69],
-    [1.85, 1.69],
-    [-3.4, 1.69],
-    [3.4, 1.69],
-    [-0.77, 3.22],
-    [0.77, 3.22],
+    [-1.86, near + 0.1],
+    [1.92, far],
+    [-3.34, far],
+    [3.48, near],
+    [-0.78, 3.38],
+    [0.79, 3.06],
   ];
   const blocks = [
     [
@@ -58,7 +94,7 @@ export function layout(i, count) {
     [-3.95, (back + 6) / 2, 4.5, 6 - back, 1.95],
     [3.95, (back + 6) / 2, 4.5, 6 - back, 2.05],
   ];
-  const seat = reverse ? [right + 0.65, -2.27] : [-left - 0.72, -2.49];
+  const seat = seatAnchor(i);
   const approach = reverse ? [right - 0.53, -2.27] : [-left + 0.53, -2.49];
   return {
     blocks,

@@ -1,4 +1,13 @@
-import { profiles, venue, displayName, sets, cut } from "./profiles.js";
+import { meetingView } from "./meeting.js";
+import {
+  castFor,
+  speakerMap,
+  profiles,
+  venue,
+  displayName,
+  sets,
+  cut,
+} from "./profiles.js";
 import { groups, aim, prompts, resizeTeam, groupName } from "./choices.js";
 import { studio } from "./studio.js";
 import { playbooks } from "./roles.js";
@@ -80,7 +89,13 @@ const face = (i) => {
       "%",
   });
 };
-const names = profiles.map(([name, age]) => name + " · " + age);
+const body = (i) => {
+  const [file, x, y, w, h, W, H] = cut(i);
+  return el("div", {
+    class: "vx-body",
+    style: `background-image:url(${art(file)});background-size:${(100 * W) / w}% ${(100 * H) / h}%;background-position:${(100 * x) / (W - w)}% ${(100 * y) / (H - h || 1)}%;aspect-ratio:${w}/${h}`,
+  });
+};
 const n = (x) => Math.round(x).toLocaleString("en-US");
 
 const pct = (x) => Math.round(x) + "%";
@@ -112,6 +127,8 @@ export function renderWorld(c) {
     en = lang === "en",
     loc = (x) => (en ? x.en : x.ko),
     tx = (x) => t(x[0], x[1]);
+  const ageOf = (i) => profiles[i][1] + t("세", "");
+  const names = profiles.map(([name], i) => name + " · " + ageOf(i));
   const root = el("div", { class: "vx", lang }),
     toast = el("div", { class: "vx-toast", role: "status" }),
     main = el("main");
@@ -150,7 +167,6 @@ export function renderWorld(c) {
     timer,
     voices = [],
     light = false,
-    motion = false,
     selected = 0,
     teams = [];
   function toastMsg(msg) {
@@ -259,7 +275,7 @@ export function renderWorld(c) {
           btn(en ? "한국어" : "EN", () => {
             location.href =
               c.projectURL("world", en ? "ko" : "en") +
-              (c.demo&&!session?"&problem=demo":"&problem=office") +
+              (c.demo && !session ? "&problem=demo" : "&problem=office") +
               (session ? "&run=" + encodeURIComponent(id) : "");
           }),
         ),
@@ -641,7 +657,33 @@ export function renderWorld(c) {
         : null,
     );
   }
-  function persona(q, refresh) {
+  function persona(q, refresh, staff = q.staff) {
+    const filters = div("vx-options");
+    const filter = (decade) => {
+      for (const button of filters.children)
+        button.setAttribute(
+          "aria-pressed",
+          String(button.value === String(decade)),
+        );
+      Array.from(filters.nextElementSibling.children).forEach((item, i) => {
+        item.hidden =
+          !!decade && Math.floor(profiles[i][1] / 10) * 10 !== decade;
+      });
+    };
+    for (const d of [0, 20, 30, 40, 50, 60, 70]) {
+      filters.append(
+        el(
+          "button",
+          {
+            type: "button",
+            value: d,
+            "aria-pressed": String(!d),
+            onclick: () => filter(d),
+          },
+          d ? d + t("대", "s") : t("전체", "All"),
+        ),
+      );
+    }
     const book = playbooks[q.role];
     const nickname = field(
       t("아바타 이름", "Avatar name"),
@@ -714,6 +756,7 @@ export function renderWorld(c) {
       ),
       b(t("내 아바타 · 이름과 나이", "My avatar · name and age")),
       nickname,
+      filters,
       div(
         "vx-cast-grid",
         ...Array.from({ length: names.length }, (_, i) =>
@@ -725,6 +768,8 @@ export function renderWorld(c) {
               "aria-pressed": q.avatar === i,
               onclick: () => {
                 q.avatar = i;
+                const next = castFor({ ...q, staff });
+                staff.forEach((p, j) => (p.avatar = next[j + 1].avatar));
                 refresh();
               },
             },
@@ -746,12 +791,13 @@ export function renderWorld(c) {
     return label;
   }
   function team(q, refresh, update) {
+    const cast = castFor(q);
     return div(
       "vx-stack",
       ...q.staff.map((a, i) =>
         div(
           "vx-employee",
-          face(a.avatar),
+          face(cast[i + 1].avatar),
           field(t("이름", "Name"), a, "name", "text", null, 60),
           jobPicker(a),
           fold(
@@ -760,8 +806,17 @@ export function renderWorld(c) {
             num(t("숙련도 /100", "Skill /100"), a, "skill", update),
           ),
           num(t("월 인건비 ₩", "Monthly pay ₩"), a, "pay", update),
-          btn(t("교체", "Look"), () => {
-            a.avatar = (a.avatar + 1) % names.length;
+          pick(t("아바타", "Avatar"), cast[i + 1].avatar, names, (v) => {
+            const id = +v;
+            if (id === q.avatar) {
+              refresh();
+              toastMsg(t("내 아바타로 사용 중입니다.", "This is your avatar."));
+              return;
+            }
+            const other = cast.findIndex((p) => p.avatar === id);
+            if (other > 0) cast[other].avatar = cast[i + 1].avatar;
+            cast[i + 1].avatar = id;
+            q.staff.forEach((p, j) => (p.avatar = cast[j + 1].avatar));
             refresh();
           }),
           btn(t("제외", "Remove"), () => {
@@ -910,7 +965,7 @@ export function renderWorld(c) {
     const cue = div("vx-stack"),
       enter = goBtn(t("사무실 입장", "Enter office"), () => {
         try {
-          const startState = start(q);
+          const startState = start({ ...q, staff: castFor(q).slice(1) });
           open({
             schema: "asnm-venture",
             start: startState,
@@ -1227,9 +1282,10 @@ export function renderWorld(c) {
       prev = session.history.at(-1),
       pending = session.tasks.filter((v) => !v.result),
       q = prev?.ledger.events.at(-1);
-    const stage = div("vx-stage"),
+    const cast = castFor(s),
+      stage = div("vx-stage"),
       frame = div("vx-frame", stage),
-      me = div("vx-me", div("vx-body f" + (s.avatar % 6)), b(displayName(s)));
+      me = div("vx-me", body(cast[0].avatar), b(displayName(s)));
     const brief = [
       aim(s, en),
       s.goal,
@@ -1290,7 +1346,13 @@ export function renderWorld(c) {
                       : "intro",
               );
         advisor.replaceChildren(
-          small(who ? who.job : "MORNING BRIEF"),
+          who
+            ? div(
+                "vx-employee",
+                face(cast[i + 1].avatar),
+                small(who.job + " · " + ageOf(cast[i + 1].avatar)),
+              )
+            : small("MORNING BRIEF"),
           h(who ? who.name : t("오늘의 브리핑", "Today’s briefing")),
           p(line),
           voiceLine.clip ? p(voiceLine.text) : nullNode(),
@@ -1352,7 +1414,7 @@ export function renderWorld(c) {
             talk(i);
           },
         },
-        div("vx-body f" + (z.avatar % 6)),
+        body(cast[i + 1].avatar),
         b(z.name + status(z)),
       );
       const dot = div("vx-dot");
@@ -1405,15 +1467,6 @@ export function renderWorld(c) {
               btn("+", () => zoomBy(0.25)),
               btn(t("내 자리", "Desk"), () => move(23, 89)),
               btn(t("개발팀", "Project area"), () => move(69, 55)),
-            ),
-            btn(
-              motion
-                ? t("실사 인물 보기", "Photo cast")
-                : t("3D 모션 보기", "3D motion"),
-              () => {
-                motion = !motion;
-                redraw(office);
-              },
             ),
             btn(
               light
@@ -1474,7 +1527,6 @@ export function renderWorld(c) {
         host: frame,
         s,
         art: venue(s.sector),
-        motion,
         t,
         talk,
         lip: sound.mouth,
@@ -1484,15 +1536,6 @@ export function renderWorld(c) {
         status,
       });
       frame.after(world.controls);
-      if (!motion)
-        world.controls.append(
-          small(
-            t(
-              "앉기·인사·발표·카메라 사용 시 3D 모델로 전환되어 외모가 달라질 수 있어요.",
-              "Sitting, gestures and camera tracking use a 3D double. Appearance may differ.",
-            ),
-          ),
-        );
     }
     move(x, y);
     talk();
@@ -1566,7 +1609,7 @@ export function renderWorld(c) {
     minute = [];
     focus = 0;
     if (edit) {
-      choice.staff = clone(s.staff);
+      choice.staff = castFor(s).slice(1);
       choice.settings = clone(s);
     }
     view(meet ? meeting : decide);
@@ -1647,46 +1690,36 @@ export function renderWorld(c) {
   function meeting() {
     if (!minute.length) minute = localMeeting();
     const caption = div("vx-caption"),
-      pic = div("vx-closeup"),
+      pic = div("vx-conversation"),
       stage = div("vx-board", pic, caption);
-    if (motion && globalThis.HTMLCanvasElement && globalThis.ResizeObserver) {
-      stage.classList.add("vx-real");
-      world = studio({
-        failed: () => (world = null),
-        lite: light,
-        host: stage,
-        s,
-        art: venue(s.sector),
-        motion,
-        t,
-        meeting: true,
-        lip: sound.mouth,
-        notice: toastMsg,
-      });
-    }
+    const cast = castFor(s),
+      seats = speakerMap(cast);
+    const speaker = (z) => seats.get(z.role) ?? 0;
+    const perspectives = {
+      CTO: "기술",
+      CFO: "재무",
+      Growth: "성장",
+      Customer: "고객",
+      Product: "제품",
+      Investor: "투자자",
+    };
+    const point = (z) =>
+      t((perspectives[z.role] || z.role) + " 관점", z.role + " perspective");
+    const line = (z) => {
+      const who = cast[speaker(z)];
+      return who.name + " · " + who.job + "  /  " + point(z);
+    };
+    world = meetingView(pic, cast, venue(s.sector), sound.mouth);
     const show = (i, manual = false) => {
       if (manual) sound.stop();
       focus = i;
-      const z = minute[i];
-      const index = Math.max(
-        0,
-        ["CTO", "CFO", "Growth", "Customer", "Product", "Investor"].indexOf(
-          z.role,
-        ),
-      );
-      world?.focus(index);
-      pic.style.backgroundPosition =
-        (index % 3) * 50 + "% " + (index < 3 ? 0 : 100) + "%";
-      if (
-        pic.animate &&
-        !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-      )
-        pic.animate(
-          [{ transform: "scale(1.02)" }, { transform: "scale(1.095)" }],
-          { duration: 9000, easing: "ease-out", fill: "forwards" },
-        );
+      const z = minute[i],
+        current = speaker(z),
+        who = cast[current];
+      world.focus(current);
       caption.replaceChildren(
-        small(i + 1 + " / " + minute.length + "  ·  " + z.role),
+        small(i + 1 + " / " + minute.length + "  ·  " + point(z)),
+        b(who.name + " · " + who.job + " · " + ageOf(who.avatar)),
         p(z.text),
       );
     };
@@ -1750,15 +1783,6 @@ export function renderWorld(c) {
               show((focus + 1) % minute.length, true),
             ),
             audio(minute, show),
-            btn(
-              motion
-                ? t("실사 인물 보기", "Photo cast")
-                : t("3D 립싱크", "3D lip sync"),
-              () => {
-                motion = !motion;
-                redraw(meeting);
-              },
-            ),
           ),
           meta.ai && meta.summary
             ? card(
@@ -1771,7 +1795,7 @@ export function renderWorld(c) {
             : null,
           fold(
             t("회의록", "Minutes"),
-            ...minute.map((z) => p(z.role + "  /  " + z.text)),
+            ...minute.map((z) => p(line(z) + "  /  " + z.text)),
           ),
         ),
         card(
@@ -1875,7 +1899,7 @@ export function renderWorld(c) {
       out = div("vx-stack");
     const edit = () => {
       a.settings ??= clone(s);
-      a.staff ??= clone(s.staff);
+      a.staff ??= castFor(s).slice(1);
       meta.edit = true;
       refresh();
     };
@@ -1964,11 +1988,16 @@ export function renderWorld(c) {
           h(t("기업·조직 변경", "Restructure")),
           identity(u),
           voice(t("목표", "Goal"), u, "goal"),
-          persona(u, refresh),
+          persona(u, refresh, a.staff),
           extras(u),
           economics(u, update),
           team(
-            { staff: a.staff, office: a.office, sector: s.sector },
+            {
+              staff: a.staff,
+              avatar: u.avatar,
+              office: a.office,
+              sector: s.sector,
+            },
             refresh,
             update,
           ),
